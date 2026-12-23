@@ -11,7 +11,7 @@ This file describes the desired behaviour. For the current implementation see
 ** Goal
 Provide an Emacs package that gives first-class editing and command execution
 for Buck2 build files (Starlark/BUCK) and targets. The deliverable is a
-loadable Emacs package (=buck2-mode.el= + supporting files) with no external
+loadable Emacs package (=buck-mode.el= + supporting files) with no external
 dependencies beyond Emacs 30.1+ and the ~buck2~ binary on ~$PATH~. LSP support
 uses only ~buck2 lsp~, which is built into ~buck2~; no separate Starlark
 language server is required.
@@ -34,7 +34,7 @@ easy to specify.
 * Functional requirements
 
 ** R1. Starlark editing
-- ~buck2-starlark-mode~ derives from ~prog-mode~.
+- ~buck-starlark-mode~ derives from ~prog-mode~.
 - Syntax highlighting for: keywords, strings (single/double/triple-quoted,
   raw), numbers, comments, function defs, ~load()~ statements, decorators,
   builtins (~rule~, ~attrs~, ~select~, ~glob~, ~native~, etc.).
@@ -42,35 +42,35 @@ easy to specify.
   =(...)=, =[...]=, ={...}= and after =\=.
 - Auto-detect: =*.buck=, =BUCK=, =TARGETS=, =*.bzl=, =*.star=, and files whose
   first line is ~#!...starlark~ or ~# -*- mode: starlark -*-~.
-- ~buck2-mode~ is a minor mode that layers Buck2 commands on top of
-  ~buck2-starlark-mode~, so it composes with ~buck2-starlark-mode~ for BUCK
+- ~buck-mode~ is a minor mode that layers Buck2 commands on top of
+  ~buck-starlark-mode~, so it composes with ~buck-starlark-mode~ for BUCK
   files and plain ~python-mode~ if a user prefers; see
   [[file:design.org][design]] for the rationale.
 
 ** R2. Command dispatch
-Provide interactive commands, each bound in ~buck2-mode-map~:
+Provide interactive commands, each bound in ~buck-mode-map~:
 
-| Command              | Invocation                                              |
-|----------------------+---------------------------------------------------------|
-| ~buck2-build~        | ~buck2 build <targets>~                                 |
-| ~buck2-test~         | ~buck2 test <targets>~                                  |
-| ~buck2-run~          | ~buck2 run <target> [-- args]~                          |
-| ~buck2-query~        | ~buck2 query <expr>~ (prompt for expr)                  |
-| ~buck2-targets~      | ~buck2 targets <pattern>~ (interactive listing; see R4) |
-| ~buck2-clean~        | ~buck2 clean~                                           |
-| ~buck2-kill~         | ~buck2 kill~                                            |
-| ~buck2-last-command~ | re-run last buck2 invocation with same args             |
+| Command             | Invocation                                              |
+|---------------------+---------------------------------------------------------|
+| ~buck-build~        | ~buck2 build <targets>~                                 |
+| ~buck-test~         | ~buck2 test <targets>~                                  |
+| ~buck-run~          | ~buck2 run <target> [-- args]~                          |
+| ~buck-query~        | ~buck2 query <expr>~ (prompt for expr)                  |
+| ~buck-targets~      | ~buck2 targets <pattern>~ (interactive listing; see R4) |
+| ~buck-clean~        | ~buck2 clean~                                           |
+| ~buck-kill~         | ~buck2 kill~                                            |
+| ~buck-last-command~ | re-run last buck2 invocation with same args             |
 
-- Prefix arg (~C-u~) semantics: ~buck2-build~, ~buck2-test~, and ~buck2-run~
-  prompt for targets and then for extra buck2 flags; ~buck2-query~,
-  ~buck2-clean~, and ~buck2-kill~ prompt for extra flags. ~buck2-targets~ uses
+- Prefix arg (~C-u~) semantics: ~buck-build~, ~buck-test~, and ~buck-run~
+  prompt for targets and then for extra buck2 flags; ~buck-query~,
+  ~buck-clean~, and ~buck-kill~ prompt for extra flags. ~buck-targets~ uses
   its prefix arg and region to specify a package or pattern. Without a prefix
   arg, the DWIM/region rules in R5 apply.
 - Off-target DWIM target selection (R5) prompts for targets without prompting
   for extra flags. Extra flags are requested only with a prefix argument.
-- ~buck2-run~ prompts for program args after =--=.
-- All commands respect a customizable ~buck2-executable~ (default ~"buck2"~)
-  and ~buck2-extra-args~ (list, default ~nil~).
+- ~buck-run~ prompts for program args after =--=.
+- All commands respect a customizable ~buck-executable~ (default ~"buck2"~)
+  and ~buck-extra-args~ (list, default ~nil~).
 - Generated target labels must identify the containing Buck2 cell when the
   package is outside the root cell (for example ~src//package:target~);
   root-cell packages use ~//package:target~. Commands run from the invoking
@@ -79,16 +79,16 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 
 ** R3. Output buffers
 - Each invocation runs in its own buffer with a derived mode
-  ~buck2-compilation-mode~ (child of ~compilation-mode~), using a ~make-process~
+  ~buck-compilation-mode~ (child of ~compilation-mode~), using a ~make-process~
   runner with argument lists. Do not use ~compilation-start~'s command-string
   interface: it starts a shell, which the technical constraints forbid; use
   ~compilation-mode~'s error parsing and navigation instead.
-- Buffer names: ~*buck2-build*~, ~*buck2-test*~, ~*buck2-run*~,
-  ~*buck2-query*~, ~*buck2-clean*~, ~*buck2-kill*~, and ~*buck2-targets*~ for
+- Buffer names: ~*buck-build*~, ~*buck-test*~, ~*buck-run*~,
+  ~*buck-query*~, ~*buck-clean*~, ~*buck-kill*~, and ~*buck-targets*~ for
   the listing command. Multiple concurrent invocations of the same kind get
-  ~*buck2-test*<2>~, etc. (uniquify names with ~<2>~, ~<3>~, ... like
+  ~*buck-test*<2>~, etc. (uniquify names with ~<2>~, ~<3>~, ... like
   ~generate-new-buffer~).
-- ~buck2-compilation-mode~ must:
+- ~buck-compilation-mode~ must:
   - Identify =error:=/=warning:= diagnostics and parse their
     =--> path:line:col= locations into clickable file:line:col links.
   - Enable ~next-error~/~previous-error~ navigation, including from the
@@ -98,13 +98,13 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 - Running commands must not block Emacs.
 
 ** R4. Target completion
-- ~completion-at-point-functions~ in ~buck2-mode~ provides candidates at point
+- ~completion-at-point-functions~ in ~buck-mode~ provides candidates at point
   when the cursor is in a target position (after ~buck2 build ~, ~buck2 test ~,
   etc. — but also for ~deps = [ ... ]~ inside BUCK files).
-- A private helper (e.g. ~buck2--fetch-targets~) owns target discovery: it
+- A private helper (e.g. ~buck--fetch-targets~) owns target discovery: it
   invokes ~buck2 targets~ (or ~buck2 uquery~ for cell-wide), parses the result,
-  and caches candidates per package with a TTL (~buck2-target-cache-ttl~,
-  default 60s). ~completion-at-point~ and the public ~buck2-targets~ listing
+  and caches candidates per package with a TTL (~buck-target-cache-ttl~,
+  default 60s). ~completion-at-point~ and the public ~buck-targets~ listing
   command reuse this helper; the helper does the bulk of the work.
 - Candidate format: cell-qualified labels such as ~src//path/to/pkg:target~ for
   non-root cells, ~//path/to/pkg:target~ for the root cell, and ~:target~
@@ -112,7 +112,7 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 - Completion must be async-safe: never block the UI on a slow ~buck2~ call; use
   ~make-process~ with a sentinel and refresh ~completion-at-point~ when results
   arrive, or fall back to a synchronous call with a short timeout
-  (~buck2-command-timeout~, default 5s).
+  (~buck-command-timeout~, default 5s).
 
 ** R5. DWIM target resolution
 - Command-level DWIM target resolution for the current buffer:
@@ -128,41 +128,41 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
      containing a ~BUCK~ file without leaving the current cell, and use that
      package's cell-qualified label.
   4. If no ~BUCK~ file is found, signal a user-error with a clear message.
-- The ~buck2-dwim-target~ function returns a single at-point or package target
+- The ~buck-dwim-target~ function returns a single at-point or package target
   without prompting; command resolution uses it as the fallback.
-- ~buck2-build~/~buck2-test~/~buck2-run~ with no prefix arg and no region: use
-  the DWIM target, **but only when ~buck2-dwim-enabled~ is non-nil (default
+- ~buck-build~/~buck-test~/~buck-run~ with no prefix arg and no region: use
+  the DWIM target, **but only when ~buck-dwim-enabled~ is non-nil (default
   t)**.
 - With a region active: parse target literals out of the region text and use
   those.
-- With prefix arg on ~buck2-build~, ~buck2-test~, or ~buck2-run~: prompt for
+- With prefix arg on ~buck-build~, ~buck-test~, or ~buck-run~: prompt for
   targets using R4 completion, then for extra buck2 flags (per R2).
 
 ** R6. Customization
-Group ~buck2~:
+Group ~buck~:
 
-- ~buck2-executable~ (string, default ~"buck2"~)
-- ~buck2-extra-args~ (list of strings, default ~nil~)
-- ~buck2-dwim-enabled~ (bool, default ~t~)
-- ~buck2-target-cache-ttl~ (integer seconds, default 60)
-- ~buck2-command-timeout~ (integer seconds, default 5)
-- ~buck2-keymap-prefix~ (string, default ~"C-c b"~)
-- ~buck2-version~ (command) reports the loaded package version and the library
+- ~buck-executable~ (string, default ~"buck2"~)
+- ~buck-extra-args~ (list of strings, default ~nil~)
+- ~buck-dwim-enabled~ (bool, default ~t~)
+- ~buck-target-cache-ttl~ (integer seconds, default 60)
+- ~buck-command-timeout~ (integer seconds, default 5)
+- ~buck-keymap-prefix~ (string, default ~"C-c b"~)
+- ~buck-mode-version~ (command) reports the loaded package version and the library
   file that provides it.
 
 ** R7. Spacemacs layer
 Provide a Spacemacs layer in the separate =spacemacs-layer-buck= repository,
-with layer name =buck=, that wraps ~buck2-mode~ with Spacemacs-native
+with layer name =buck=, that wraps ~buck-mode~ with Spacemacs-native
 configuration, discoverable keybindings, and a command dispatch menu. Keep the
 layer thin: command, process, target, and completion logic stays in the core
 package; the layer only declares the package, sets sensible defaults, and
 installs keys and labels.
 
 - Layer layout:
-  - =packages.el= — declares ~buck2-mode~ with a GitHub recipe pointing at
+  - =packages.el= — declares ~buck-mode~ with a GitHub recipe pointing at
     ~Dietr1ch/buck-mode~, with a local file recipe for development and no new
     third-party dependencies beyond Spacemacs itself.
-  - =config.el= — auto-enables ~buck2-mode~ in ~buck2-starlark-mode~ buffers,
+  - =config.el= — auto-enables ~buck-mode~ in ~buck-starlark-mode~ buffers,
     wires optional LSP setup, and defines layer variables. Mode associations
     and compilation/error integration come from the core package.
   - =funcs.el= — thin interactive wrappers/helpers for explicit-target prompt
@@ -185,30 +185,30 @@ installs keys and labels.
   - ~buck-enable-lsp~ (bool, default ~t~) — configure LSP when the Spacemacs
     ~lsp~ layer is active.
 - LSP: when the Spacemacs ~lsp~ layer is enabled, =config.el= registers
-  ~buck2 lsp~ for ~buck2-starlark-mode~ and activates it, using
-  ~buck2-executable~. The layer must not declare ~lsp-mode~ or other new
+  ~buck2 lsp~ for ~buck-starlark-mode~ and activates it, using
+  ~buck-executable~. The layer must not declare ~lsp-mode~ or other new
   packages; LSP setup is skipped cleanly when the ~lsp~ layer is disabled or
   ~buck2~ is missing. The core package stays LSP-agnostic. The
   ~buck-enable-lsp~ layer variable controls this wiring.
 - Major-mode leader bindings: use ~spacemacs/set-leader-keys-for-major-mode~ so
   they follow the user's major-mode/local leader (default =,=; ~SPC m~ also
-  works). In ~buck2-starlark-mode~ buffers (which include BUCK/Starlark files,
-  where ~buck2-mode~ is enabled automatically):
+  works). In ~buck-starlark-mode~ buffers (which include BUCK/Starlark files,
+  where ~buck-mode~ is enabled automatically):
 
-| Key   | Command                | Behavior                                                                                    |
-|-------+------------------------+---------------------------------------------------------------------------------------------|
-| ~, b~ | ~buck2-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags. |
-| ~, B~ | ~buck2-build~ (prompt) | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
-| ~, t~ | ~buck2-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.  |
-| ~, T~ | ~buck2-test~ (prompt)  | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
-| ~, r~ | ~buck2-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                |
-| ~, R~ | ~buck2-run~ (prompt)   | Always prompt for target and program args; extra flags only with a prefix argument.         |
-| ~, q~ | ~buck2-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                 |
-| ~, d~ | ~buck2-targets~        | List targets in the current package; prefix/region can specify another package or pattern.  |
-| ~, c~ | ~buck2-clean~          | Run ~buck2 clean~.                                                                          |
-| ~, k~ | ~buck2-kill~           | Kill the buck2 daemon.                                                                      |
-| ~, l~ | ~buck2-last-command~   | Re-run the last buck2 invocation with the same args.                                        |
-| ~, ?~ | ~buck2-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                 |
+| Key   | Command               | Behavior                                                                                    |
+|-------+-----------------------+---------------------------------------------------------------------------------------------|
+| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags. |
+| ~, B~ | ~buck-build~ (prompt) | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
+| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.  |
+| ~, T~ | ~buck-test~ (prompt)  | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
+| ~, r~ | ~buck-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                |
+| ~, R~ | ~buck-run~ (prompt)   | Always prompt for target and program args; extra flags only with a prefix argument.         |
+| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                 |
+| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.  |
+| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                          |
+| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                      |
+| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                        |
+| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                 |
 
 Explicit prompt variants (uppercase keys and dispatch menu entries) force the
 target or query prompt, but ask for extra Buck2 flags only when the user
@@ -223,7 +223,7 @@ supplies a prefix argument.
   - Every binding and prefix has a ~which-key~ label (command name plus a hint
     for =C-u=/prompt variants), so pressing =,= or ~SPC B~ presents a labeled
     menu.
-  - ~buck2-dispatch~ is a ~transient~ menu exposing
+  - ~buck-dispatch~ is a ~transient~ menu exposing
     build/test/run/query/targets/clean/kill/last with prompt variants for
     targets, extra buck2 flags, and run program args. It reuses the same core
     commands and completion as the direct bindings.
@@ -231,11 +231,11 @@ supplies a prefix argument.
     the explicit "specify targets/flags" path. Both reuse R4 completion and R5
     DWIM semantics.
 - The layer must not duplicate command/process logic: wrappers call the core
-  interactive commands, and all bindings respect ~buck2-executable~,
-  ~buck2-extra-args~, ~buck2-dwim-enabled~, and the other core customization
+  interactive commands, and all bindings respect ~buck-executable~,
+  ~buck-extra-args~, ~buck-dwim-enabled~, and the other core customization
   variables.
 - Document both key paths in the layer's =README.org= and link to it from
-  =README.org=: plain Emacs ~buck2-keymap-prefix~ (~C-c b~) and Spacemacs =,= /
+  =README.org=: plain Emacs ~buck-keymap-prefix~ (~C-c b~) and Spacemacs =,= /
   ~SPC B~.
 
 * Technical constraints

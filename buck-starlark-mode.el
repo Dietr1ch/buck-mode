@@ -1,9 +1,9 @@
-;;; buck2-starlark-mode.el --- Starlark major mode for Buck2 -*- lexical-binding: t; -*-
+;;; buck-starlark-mode.el --- Starlark major mode for Buck2 -*- lexical-binding: t; -*-
 
 ;; SPDX-License-Identifier: Apache-2.0
 ;; SPDX-FileCopyrightText: 2018-2023, 2026 Google LLC
 ;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
-;; Adapted and modified for buck2-mode from bazel.el in
+;; Adapted and modified for buck-mode from bazel.el in
 ;; https://github.com/bazel-contrib/bazel.el
 ;; Copyright (C) 2018-2023, 2026 Google LLC
 
@@ -33,7 +33,7 @@
 (require 'python)
 (require 'subr-x)
 
-(defconst buck2-starlark-mode-syntax-table
+(defconst buck-starlark-mode-syntax-table
   (let ((table (make-syntax-table)))
     ;; Single-line comments.
     (modify-syntax-entry ?# "<" table)
@@ -53,15 +53,15 @@
     (modify-syntax-entry ?> "." table)
     (modify-syntax-entry ?| "." table)
     table)
-  "Syntax table for `buck2-starlark-mode'.")
+  "Syntax table for `buck-starlark-mode'.")
 
-(defconst buck2-starlark-font-lock-keywords-1
+(defconst buck-starlark-font-lock-keywords-1
   `((,(rx line-start (* blank) (group "load") (* blank) "(")
      1 font-lock-keyword-face))
-  "Basic Starlark font-lock keywords for `buck2-starlark-mode'.")
+  "Basic Starlark font-lock keywords for `buck-starlark-mode'.")
 
-(defconst buck2-starlark-font-lock-keywords-2
-  `(,@buck2-starlark-font-lock-keywords-1
+(defconst buck-starlark-font-lock-keywords-2
+  `(,@buck-starlark-font-lock-keywords-1
     ;; Starlark keywords.
     (,(rx symbol-start
           (or "and" "break" "continue" "def" "elif" "else" "for" "if" "in"
@@ -99,8 +99,8 @@
      . font-lock-preprocessor-face))
   "Keywords, constants, numbers, functions, and decorators.")
 
-(defconst buck2-starlark-font-lock-keywords-3
-  `(,@buck2-starlark-font-lock-keywords-2
+(defconst buck-starlark-font-lock-keywords-3
+  `(,@buck-starlark-font-lock-keywords-2
     ;; Starlark and Buck2 builtins.
     (,(rx symbol-start
           (or "rule" "attrs" "select" "glob" "native" "provider" "depset"
@@ -112,12 +112,12 @@
      . font-lock-builtin-face))
   "Keywords plus Starlark and Buck2 builtins.")
 
-(defconst buck2-starlark-font-lock-keywords
-  buck2-starlark-font-lock-keywords-3
-  "Default value of `font-lock-keywords' in `buck2-starlark-mode'.")
+(defconst buck-starlark-font-lock-keywords
+  buck-starlark-font-lock-keywords-3
+  "Default value of `font-lock-keywords' in `buck-starlark-mode'.")
 
 ;;;###autoload
-(define-derived-mode buck2-starlark-mode prog-mode "Starlark"
+(define-derived-mode buck-starlark-mode prog-mode "Starlark"
   "Major mode for editing Buck2 Starlark files."
   ;; Starlark style uses four spaces.
   (setq-local tab-width 4)
@@ -145,12 +145,12 @@
   (setq-local normal-auto-fill-function #'python-do-auto-fill)
   ;; Font-lock levels.
   (setq-local font-lock-defaults
-              '((buck2-starlark-font-lock-keywords
-                 buck2-starlark-font-lock-keywords-1
-                 buck2-starlark-font-lock-keywords-2
-                 buck2-starlark-font-lock-keywords-3)))
+              '((buck-starlark-font-lock-keywords
+                 buck-starlark-font-lock-keywords-1
+                 buck-starlark-font-lock-keywords-2
+                 buck-starlark-font-lock-keywords-3)))
   nil)
 
-(provide 'buck2-starlark-mode)
+(provide 'buck-starlark-mode)
 
-;;; buck2-starlark-mode.el ends here
+;;; buck-starlark-mode.el ends here

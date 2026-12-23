@@ -9,21 +9,21 @@ intended design; see [[file:status.org][status.org]] for what is currently
 implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
 
 * Scope
-- Core Emacs package: =buck2-mode.el=, =buck2-starlark-mode.el=,
-  =buck2-commands.el=, and =buck2-targets.el=.
+- Core Emacs package: =buck-mode.el=, =buck-starlark-mode.el=,
+  =buck-commands.el=, and =buck-targets.el=.
 - Spacemacs layer: thin integration in the separate =spacemacs-layer-buck=
   repository, layer name =buck=. It declares the package, sets defaults,
   installs leader keys/labels, and owns the optional LSP wiring.
 - No Windows/macOS support and no BXL authoring support.
 - Runtime requirements are Emacs 30.1+ and ~buck2~ on ~$PATH~. No separate
   Starlark language server is required: LSP uses the built-in ~buck2 lsp~.
-- License: original code is AGPL-3.0-or-later; ~buck2-starlark-mode.el~
+- License: original code is AGPL-3.0-or-later; ~buck-starlark-mode.el~
   retains the Apache-2.0 license of the adapted =bazel.el= code.  See
   =LICENSE=, =LICENSES/=, and =REUSE.toml=.  Source files carry SPDX tags.
 
 * Module boundaries
 
-** =buck2-starlark-mode.el=
+** =buck-starlark-mode.el=
 - Major mode derived from ~prog-mode~.
 - Owns syntax highlighting, indentation, and file detection (=BUCK=, =TARGETS=,
   =*.buck=, =*.bzl=, =*.star=, and first-line Starlark shebang/modeline
@@ -32,50 +32,50 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
 - Based on vendored/adapted =bazel.el= from =bazel-contrib/bazel.el=;
   original copyright and license headers are preserved.
 
-** =buck2-mode.el=
-- Defines the ~buck2~ customization group and the ~buck2-mode~ minor mode.
+** =buck-mode.el=
+- Defines the ~buck~ customization group and the ~buck-mode~ minor mode.
 - Provides the command keymap, including the customizable
-  ~buck2-keymap-prefix~ (default ~C-c b~).
-- Autoloads the user-facing commands and registers ~buck2-starlark-mode~ for
+  ~buck-keymap-prefix~ (default ~C-c b~).
+- Autoloads the user-facing commands and registers ~buck-starlark-mode~ for
   Buck2/Starlark files.
-- Enables ~buck2-mode~ automatically in ~buck2-starlark-mode~ buffers so
+- Enables ~buck-mode~ automatically in ~buck-starlark-mode~ buffers so
   opening a =BUCK= file satisfies the “Starlark highlighting plus Buck2
   commands” acceptance criterion. Users can still remove that hook to keep the
   two modes independent.
 - Remains usable without Spacemacs.
 - Chosen as a minor mode rather than a derived major mode so it composes with
-  ~buck2-starlark-mode~ and with plain ~python-mode~.
+  ~buck-starlark-mode~ and with plain ~python-mode~.
 
-** =buck2-commands.el=
-- Owns interactive commands (~buck2-build~, ~buck2-test~, ~buck2-run~,
-  ~buck2-query~, ~buck2-targets~, ~buck2-clean~, ~buck2-kill~,
-  ~buck2-last-command~) and the compilation buffer/mode.
+** =buck-commands.el=
+- Owns interactive commands (~buck-build~, ~buck-test~, ~buck-run~,
+  ~buck-query~, ~buck-targets~, ~buck-clean~, ~buck-kill~,
+  ~buck-last-command~) and the compilation buffer/mode.
 - Owns prefix-argument prompting, region target extraction, last-command
   tracking, the custom process runner, diagnostic regexp registration, and
   test-result faces.
-- Calls into =buck2-targets.el= for target completion and into DWIM helpers for
+- Calls into =buck-targets.el= for target completion and into DWIM helpers for
   default targets.
 
-** =buck2-targets.el=
+** =buck-targets.el=
 - Owns target discovery, the project/package cache, the private async fetch
   helper, completion-at-point candidates, and DWIM target resolution.
 - The private helper performs the ~buck2~ invocation, parsing, caching, and
   async process handling for completion and target prompts.  The public
-  ~buck2-targets~ command lives in =buck2-commands.el=, uses the helper, and
-  displays target labels in a =*buck2-targets*= buffer.
+  ~buck-targets~ command lives in =buck-commands.el=, uses the helper, and
+  displays target labels in a =*buck-targets*= buffer.
 
 * Loading order
-=buck2-mode.el= is the entry point. It requires =buck2-starlark-mode=, defines
-customization, keymaps, and the minor mode, then loads =buck2-commands=;
-=buck2-commands= requires =buck2-targets=. The command module refers to the
+=buck-mode.el= is the entry point. It requires =buck-starlark-mode=, defines
+customization, keymaps, and the minor mode, then loads =buck-commands=;
+=buck-commands= requires =buck-targets=. The command module refers to the
 customization variables through =defvar= declarations to avoid a require cycle.
 
 * Command and prefix semantics
-- ~C-u~ on ~buck2-build~, ~buck2-test~, and ~buck2-run~ prompts for targets and
+- ~C-u~ on ~buck-build~, ~buck-test~, and ~buck-run~ prompts for targets and
   then extra Buck2 flags.
-- ~C-u~ on ~buck2-query~, ~buck2-clean~, and ~buck2-kill~ prompts for extra
+- ~C-u~ on ~buck-query~, ~buck-clean~, and ~buck-kill~ prompts for extra
   flags (query always prompts for its expression).
-- ~buck2-targets~ uses prefix/region to choose a package or pattern.
+- ~buck-targets~ uses prefix/region to choose a package or pattern.
 - Target prompts use R4 completion; build/test prompts accept multiple targets
   separated by commas or whitespace, while run expects one target.
 - Without a prefix arg, DWIM/region behavior from R5 applies.
@@ -92,11 +92,11 @@ argument lists. Therefore:
 - Build, test, run, query, clean, and kill invocations go through one private
   runner built on ~make-process~ with an explicit =:command= list (executable +
   arguments). Target discovery has its own asynchronous process helper in
-  =buck2-targets.el=.
-- Each runner invocation creates a unique =*buck2-KIND*= buffer, enables
-  ~buck2-compilation-mode~ (derived from ~compilation-mode~), inserts process
+  =buck-targets.el=.
+- Each runner invocation creates a unique =*buck-KIND*= buffer, enables
+  ~buck-compilation-mode~ (derived from ~compilation-mode~), inserts process
   output, and records the process on the buffer. The target listing command
-  also uses a =*buck2-targets*= buffer with ~buck2-compilation-mode~, filled
+  also uses a =*buck-targets*= buffer with ~buck-compilation-mode~, filled
   from the target helper rather than a compilation process.
 - ~next-error~/~previous-error~ work through ~compilation-mode~'s error regexp
   machinery in that buffer; setting up the buffer does not require
@@ -116,11 +116,11 @@ project root so relative diagnostic paths resolve correctly, and
 from the invoking buffer too.
 
 * Compilation mode and diagnostics
-- ~buck2-compilation-mode~ derives from ~compilation-mode~.
-- A dedicated =buck2= entry in ~compilation-error-regexp-alist-alist~ matches
+- ~buck-compilation-mode~ derives from ~compilation-mode~.
+- A dedicated =buck= entry in ~compilation-error-regexp-alist-alist~ matches
   =--> path:line:col= lines (with an optional timestamp prefix) and resolves
   them relative to the output buffer's project-root ~default-directory~.
-- The mode uses only the =buck2= error rule, so traceback-like
+- The mode uses only the =buck= error rule, so traceback-like
   =* BUCK:1, in <module>= lines are not treated as error locations.
 - =error:= and =warning:= labels are highlighted with the compilation error
   and warning faces.
@@ -143,10 +143,10 @@ from the invoking buffer too.
   The deepest configured cell root containing the file supplies the cell name,
   and the package path is relative to that cell root.
 - Cache entries are keyed by project root and package/pattern scope and carry a
-  timestamp; entries older than ~buck2-target-cache-ttl~ seconds are stale.
+  timestamp; entries older than ~buck-target-cache-ttl~ seconds are stale.
   Including the project root prevents candidates from another Buck2 project
   being reused.
-- Completion-at-point is registered in ~buck2-mode~ and offered inside list
+- Completion-at-point is registered in ~buck-mode~ and offered inside list
   attributes for target labels (=deps=, =exported_deps=, =data=, =resources=,
   =visibility=, =target_compatible_with=, and =exec_compatible_with=) in
   =BUCK=, =TARGETS=, and =*.buck= files.
@@ -158,29 +158,29 @@ from the invoking buffer too.
   cell and ~cell//path/to/pkg:target~ for other cells. ~:target~ shorthand is
   offered for targets in the same package.
 - Target prompts use ~completing-read-multiple~ with the same candidates. They
-  start a fetch if needed and wait up to ~buck2-command-timeout~ seconds,
+  start a fetch if needed and wait up to ~buck-command-timeout~ seconds,
   falling back to stale cached data. Commas and whitespace separate multiple
   targets.
-- Interactive ~buck2-targets~ lists targets for the current package by default;
+- Interactive ~buck-targets~ lists targets for the current package by default;
   prefix/region selects another package or pattern. It reuses the private
   helper, requests a fresh fetch, and stores enough state for
-  ~buck2-last-command~ to replay it.
+  ~buck-last-command~ to replay it.
 
 DWIM target resolution starts with the enclosing rule target. In a BUCK file
 with no enclosing rule, commands fetch the package's targets: a sole target is
 selected directly, while multiple targets prompt for target(s) without extra
 flags; the package target is the fallback when discovery fails or finds none.
 Other buffers fall back to the nearest ancestor package target, and the absence
-of any =BUCK= file is a clear ~user-error~. The public ~buck2-dwim-target~
-helper remains a non-prompting single-target resolver; ~buck2--dwim-targets~
+of any =BUCK= file is a clear ~user-error~. The public ~buck-dwim-target~
+helper remains a non-prompting single-target resolver; ~buck--dwim-targets~
 adds the off-target prompt. Region targets are parsed from target literals;
-prefix-arg prompting uses completion from =buck2-targets.el=.
+prefix-arg prompting uses completion from =buck-targets.el=.
 
 * LSP
 - LSP is optional and lives in the Spacemacs layer.
 - When the Spacemacs ~lsp~ layer is enabled, =config.el= registers ~buck2 lsp~
-  for ~buck2-starlark-mode~ and activates it, using ~buck2-executable~.  It
-  also maps ~buck2-starlark-mode~ to the ~starlark~ language id.
+  for ~buck-starlark-mode~ and activates it, using ~buck-executable~.  It
+  also maps ~buck-starlark-mode~ to the ~starlark~ language id.
 - No ~lsp-mode~, ~eglot~, ~starpls~, or ~starlark-rust~ dependency is declared
   by the core package or the layer.
 - If the ~lsp~ layer is not enabled or ~buck2~ is missing, LSP setup is skipped
@@ -190,16 +190,16 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 * Spacemacs layer
 - Repository: =spacemacs-layer-buck=, layer name =buck=, with =packages.el=,
   =config.el=, =funcs.el=, =keybindings.el=, and =README.org=.
-- =packages.el= declares ~buck2-mode~ with a GitHub recipe for
+- =packages.el= declares ~buck-mode~ with a GitHub recipe for
   ~Dietr1ch/buck-mode~ and includes only its =.el= files.  For development,
   setting =BUCK_MODE_LOCAL_REPO= switches to a local Quelpa file recipe.
-- =config.el= defines the layer variables, adds ~buck2-mode~ to
-  ~buck2-starlark-mode-hook~, and performs the optional LSP setup.  Core
+- =config.el= defines the layer variables, adds ~buck-mode~ to
+  ~buck-starlark-mode-hook~, and performs the optional LSP setup.  Core
   auto-mode associations and compilation/error integration remain in
-  ~buck2-mode~.
+  ~buck-mode~.
 - =funcs.el= holds thin explicit-target wrappers, the ~transient~ dispatch
-  menu (~buck2-dispatch~), and LSP helper functions.
-- =keybindings.el= installs local-leader bindings for ~buck2-starlark-mode~ via
+  menu (~buck-dispatch~), and LSP helper functions.
+- =keybindings.el= installs local-leader bindings for ~buck-starlark-mode~ via
   ~spacemacs/set-leader-keys-for-major-mode~, ~which-key~ labels, and the
   global prefix.  If ~buck-global-prefix~ starts with the Spacemacs leader, the
   remainder is bound in ~spacemacs-default-map~; other prefixes fall back to a
@@ -209,8 +209,8 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 - The layer does not duplicate command, process, target, or completion logic.
 
 * Settled decisions
-1. **Mode composition**: ~buck2-mode~ is a minor mode layered on
-   ~buck2-starlark-mode~; this composes with Starlark or Python major modes.
+1. **Mode composition**: ~buck-mode~ is a minor mode layered on
+   ~buck-starlark-mode~; this composes with Starlark or Python major modes.
 2. **Completion backend**: project/package-scoped ~buck2 targets~ with a TTL
    cache; cell-wide listing uses ~buck2 targets~ patterns rather than
    ~buck2 uquery~.
@@ -228,15 +228,15 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 7. **Prefix-arg semantics**: as specified in R2. Off-target DWIM target
    selection prompts for targets without extra flags. The layer's explicit
    prompt variants force target/expression prompts but bind
-   ~buck2--prompt-extra-flags~ to the user's actual prefix, so extra flags are
+   ~buck--prompt-extra-flags~ to the user's actual prefix, so extra flags are
    prompted only with ~C-u~.
 8. **Target command split**: a private helper owns discovery/caching; the
-   public ~buck2-targets~ command lists targets and completion reuses the helper.
+   public ~buck-targets~ command lists targets and completion reuses the helper.
 
 * Diagnostics
-- ~buck2-version~ reports the loaded package version and the library file that
+- ~buck-mode-version~ reports the loaded package version and the library file that
   provides it. It prefers package metadata and falls back to the =Version=
-  header of =buck2-mode.el=.
+  header of =buck-mode.el=.
 
 * Testing and development
 Testing and verification practices, the development shell, and the Justfile

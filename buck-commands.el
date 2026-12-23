@@ -1,4 +1,4 @@
-;;; buck2-commands.el --- Buck2 command dispatch and output buffers -*- lexical-binding: t; -*-
+;;; buck-commands.el --- Buck2 command dispatch and output buffers -*- lexical-binding: t; -*-
 
 ;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
 ;; SPDX-License-Identifier: AGPL-3.0-or-later
@@ -12,96 +12,96 @@
 
 ;;; Code:
 
-(require 'buck2-targets)
+(require 'buck-targets)
 (require 'compile)
 (require 'crm)
 (require 'font-lock)
 (require 'seq)
 (require 'subr-x)
 
-(defvar buck2-extra-args)
-(defvar buck2-dwim-enabled)
+(defvar buck-extra-args)
+(defvar buck-dwim-enabled)
 
-(defvar buck2--prompt-extra-flags t
+(defvar buck--prompt-extra-flags t
   "When non-nil, a prefix argument also prompts for extra Buck2 flags.
 The Spacemacs prompt variants bind this to the user's prefix argument so
 target-only prompts do not ask for flags.")
 
-(defvar-local buck2--process nil
+(defvar-local buck--process nil
   "The Buck2 process associated with the current output buffer.")
 
-(defvar buck2--last-command nil
+(defvar buck--last-command nil
   "The last interactive Buck2 invocation as (KIND . ARGS).")
 
-(defface buck2-test-pass
+(defface buck-test-pass
   '((t :inherit success))
   "Face for passing Buck2 test result lines."
-  :group 'buck2)
+  :group 'buck)
 
-(defface buck2-test-fail
+(defface buck-test-fail
   '((t :inherit error))
   "Face for failing Buck2 test result lines."
-  :group 'buck2)
+  :group 'buck)
 
-(defface buck2-test-skip
+(defface buck-test-skip
   '((t :inherit warning))
   "Face for skipped Buck2 test result lines."
-  :group 'buck2)
+  :group 'buck)
 
-(defvar buck2-test-pass-face 'buck2-test-pass
+(defvar buck-test-pass-face 'buck-test-pass
   "Face used for passing Buck2 test result lines.")
-(defvar buck2-test-fail-face 'buck2-test-fail
+(defvar buck-test-fail-face 'buck-test-fail
   "Face used for failing Buck2 test result lines.")
-(defvar buck2-test-skip-face 'buck2-test-skip
+(defvar buck-test-skip-face 'buck-test-skip
   "Face used for skipped Buck2 test result lines.")
 
-(defconst buck2--diagnostic-regexp
+(defconst buck--diagnostic-regexp
   (concat "^[ \t]*\\(?:\\[[^]\n]+\\][ \t]*\\)?"
           "-->[ \t]*\\([^:\n]+\\):\\([0-9]+\\):\\([0-9]+\\)")
   "Regexp matching a Buck2 diagnostic location line.
 The groups are the file, line, and column.")
 
 (add-to-list 'compilation-error-regexp-alist-alist
-             (list 'buck2 buck2--diagnostic-regexp 1 2 3))
+             (list 'buck buck--diagnostic-regexp 1 2 3))
 
-(defconst buck2--test-line-prefix
+(defconst buck--test-line-prefix
   (concat "^[ \t]*\\(?:\\[[^]\n]+\\][ \t]*\\)?"
           "\\(?:[^[:alnum:][:space:]]+[ \t]*\\)?")
   "Regexp matching an optional timestamp and status symbol before a result.")
 
 ;;;###autoload
-(define-derived-mode buck2-compilation-mode compilation-mode "Buck2"
+(define-derived-mode buck-compilation-mode compilation-mode "Buck2"
   "Major mode for Buck2 output buffers.
 Buck2 diagnostic locations are navigable with `next-error', and test result
 lines are highlighted by status."
-  (setq-local compilation-error-regexp-alist '(buck2))
+  (setq-local compilation-error-regexp-alist '(buck))
   (font-lock-add-keywords
    nil
    (list
-    (list (concat buck2--test-line-prefix
+    (list (concat buck--test-line-prefix
                   "\\(?:PASS\\|Pass\\)\\b.*$")
-          0 'buck2-test-pass-face 'prepend)
-    (list (concat buck2--test-line-prefix
+          0 'buck-test-pass-face 'prepend)
+    (list (concat buck--test-line-prefix
                   "\\(?:FAIL\\|Fail\\)\\b.*$")
-          0 'buck2-test-fail-face 'prepend)
-    (list (concat buck2--test-line-prefix
+          0 'buck-test-fail-face 'prepend)
+    (list (concat buck--test-line-prefix
                   "\\(?:SKIP\\|Skip\\)\\b.*$")
-          0 'buck2-test-skip-face 'prepend)
+          0 'buck-test-skip-face 'prepend)
     (list "\\_<error\\_>:" 0 'compilation-error-face 'prepend)
     (list "\\_<warning\\_>:" 0 'compilation-warning-face 'prepend))))
 
-(defun buck2--run (kind args)
+(defun buck--run (kind args)
   "Run the Buck2 executable with ARGS in a new output buffer.
-KIND names the output buffer as *buck2-KIND*.  ARGS is the complete argument
+KIND names the output buffer as *buck-KIND*.  ARGS is the complete argument
 list after the executable.  Return the output buffer."
-  (let* ((executable (buck2--resolve-executable))
+  (let* ((executable (buck--resolve-executable))
          (command (cons executable args))
          (directory (expand-file-name default-directory))
-         (root (or (ignore-errors (buck2--project-root directory))
+         (root (or (ignore-errors (buck--project-root directory))
                    directory))
-         (buffer (generate-new-buffer (format "*buck2-%s*" kind))))
+         (buffer (generate-new-buffer (format "*buck-%s*" kind))))
     (with-current-buffer buffer
-      (buck2-compilation-mode)
+      (buck-compilation-mode)
       ;; Use the project root so relative diagnostic paths resolve correctly.
       (setq default-directory root)
       (setq compilation--start-time (float-time))
@@ -110,7 +110,7 @@ list after the executable.  Return the output buffer."
     (let ((process
            (let ((default-directory directory))
              (make-process
-              :name (format "buck2-%s" kind)
+              :name (format "buck-%s" kind)
               :buffer buffer
               :command command
               :connection-type 'pipe
@@ -119,42 +119,42 @@ list after the executable.  Return the output buffer."
               :filter #'compilation-filter
               :sentinel #'compilation-sentinel))))
       (with-current-buffer buffer
-        (setq-local buck2--process process)
+        (setq-local buck--process process)
         (add-to-list 'compilation-in-progress process)
         (compilation--update-in-progress-mode-line)
         (setq next-error-last-buffer buffer)
-        (setq buck2--last-command (cons kind args))
+        (setq buck--last-command (cons kind args))
         (display-buffer buffer)
         buffer))))
 
-(defun buck2--parse-args (string)
+(defun buck--parse-args (string)
   "Split STRING into an argument list, removing empty entries."
   (seq-remove #'string-empty-p (split-string-and-unquote string)))
 
-(defun buck2--read-extra-args ()
+(defun buck--read-extra-args ()
   "Prompt for extra Buck2 flags and return them as an argument list."
-  (buck2--parse-args (read-string "Extra Buck2 flags: ")))
+  (buck--parse-args (read-string "Extra Buck2 flags: ")))
 
-(defun buck2--maybe-read-extra-args (prefix)
+(defun buck--maybe-read-extra-args (prefix)
   "Prompt for extra Buck2 flags when PREFIX and prompts are enabled."
-  (when (and prefix buck2--prompt-extra-flags)
-    (buck2--read-extra-args)))
+  (when (and prefix buck--prompt-extra-flags)
+    (buck--read-extra-args)))
 
-(defconst buck2--target-separator
+(defconst buck--target-separator
   (propertize "[ \t,]+"
               'separator ","
               'description "comma- or space-separated targets")
   "Separator regexp for multiple Buck2 targets in prompts.")
 
-(defun buck2--read-targets ()
+(defun buck--read-targets ()
   "Prompt for one or more Buck2 targets with completion.
 Separate multiple targets with commas or whitespace."
-  (let* ((default (ignore-errors (buck2-dwim-target)))
-         (crm-separator buck2--target-separator)
-         (package-prefix (buck2--buffer-package-target))
+  (let* ((default (ignore-errors (buck-dwim-target)))
+         (crm-separator buck--target-separator)
+         (package-prefix (buck--buffer-package-target))
          (candidates (when package-prefix
                        (condition-case nil
-                           (buck2--target-prompt-candidates package-prefix)
+                           (buck--target-prompt-candidates package-prefix)
                          (error nil))))
          (prompt (if default
                      (format "Target(s) (default %s): " default)
@@ -164,114 +164,114 @@ Separate multiple targets with commas or whitespace."
     (or (seq-remove #'string-empty-p input)
         (user-error "No targets given"))))
 
-(defun buck2--dwim-targets ()
+(defun buck--dwim-targets ()
   "Return DWIM targets for the current buffer.
 Inside a rule, return its target.  In a BUCK file with no enclosing rule, use
 the package targets: choose a single target directly, or prompt for target(s)
 when several exist.  Fall back to the package target if targets cannot be
 fetched.  Other buffers use the nearest package target."
-  (if-let* ((target (buck2--rule-target-at-point)))
+  (if-let* ((target (buck--rule-target-at-point)))
       (list target)
     (if (and buffer-file-name
-             (buck2--buck-file-p buffer-file-name))
-        (let* ((scope (buck2--buffer-package-target))
+             (buck--buck-file-p buffer-file-name))
+        (let* ((scope (buck--buffer-package-target))
                (targets (and scope
                              (ignore-errors
-                               (buck2--fetch-targets-sync scope)))))
+                               (buck--fetch-targets-sync scope)))))
           (cond
            ((= (length targets) 1) targets)
-           ((> (length targets) 1) (buck2--read-targets))
-           (t (list (buck2-dwim-target)))))
-      (list (buck2-dwim-target)))))
+           ((> (length targets) 1) (buck--read-targets))
+           (t (list (buck-dwim-target)))))
+      (list (buck-dwim-target)))))
 
-(defun buck2--resolve-targets (prefix)
+(defun buck--resolve-targets (prefix)
   "Resolve targets for a build/test/run command.
 PREFIX is the raw prefix argument.  A prefix arg prompts for targets; a
 non-empty region supplies target literals; otherwise DWIM is used when
-`buck2-dwim-enabled' is non-nil.  Off-target in a BUCK file, DWIM chooses a
+`buck-dwim-enabled' is non-nil.  Off-target in a BUCK file, DWIM chooses a
 sole package target or prompts for target(s) when several exist."
   (cond
    (prefix
-    (buck2--read-targets))
+    (buck--read-targets))
    ((use-region-p)
-    (or (buck2--targets-in-region)
+    (or (buck--targets-in-region)
         (user-error "No Buck2 targets found in the region")))
-   (buck2-dwim-enabled
-    (buck2--dwim-targets))
+   (buck-dwim-enabled
+    (buck--dwim-targets))
    (t
-    (buck2--read-targets))))
+    (buck--read-targets))))
 
-(defun buck2--single-target (prefix)
+(defun buck--single-target (prefix)
   "Resolve exactly one target, signalling an error for multiple targets."
-  (let ((targets (buck2--resolve-targets prefix)))
+  (let ((targets (buck--resolve-targets prefix)))
     (if (cdr targets)
-        (user-error "buck2-run accepts only one target: %s"
+        (user-error "buck-run accepts only one target: %s"
                     (string-join targets " "))
       (car targets))))
 
-(defun buck2--command-args (subcommand extra-flags positionals)
+(defun buck--command-args (subcommand extra-flags positionals)
   "Build Buck2 arguments for SUBCOMMAND.
 EXTRA-FLAGS are prompted flags, POSITIONALS are the targets or expression.
-`buck2-extra-args' are included for every invocation."
-  (append (list subcommand) buck2-extra-args extra-flags positionals))
+`buck-extra-args' are included for every invocation."
+  (append (list subcommand) buck-extra-args extra-flags positionals))
 
 ;;;###autoload
-(defun buck2-build (&optional prefix)
-  "Build Buck2 targets in a *buck2-build* buffer.
+(defun buck-build (&optional prefix)
+  "Build Buck2 targets in a *buck-build* buffer.
 With PREFIX, prompt for targets and extra Buck2 flags.  Otherwise use the
-active region or DWIM when `buck2-dwim-enabled' is non-nil.  In a BUCK file
+active region or DWIM when `buck-dwim-enabled' is non-nil.  In a BUCK file
 with no rule at point, DWIM chooses the package's only target or prompts for
 target(s) when several exist."
   (interactive "P")
-  (let* ((targets (buck2--resolve-targets prefix))
-         (extra (buck2--maybe-read-extra-args prefix))
-         (args (buck2--command-args "build" extra targets)))
-    (buck2--run "build" args)))
+  (let* ((targets (buck--resolve-targets prefix))
+         (extra (buck--maybe-read-extra-args prefix))
+         (args (buck--command-args "build" extra targets)))
+    (buck--run "build" args)))
 
 ;;;###autoload
-(defun buck2-test (&optional prefix)
-  "Test Buck2 targets in a *buck2-test* buffer.
+(defun buck-test (&optional prefix)
+  "Test Buck2 targets in a *buck-test* buffer.
 With PREFIX, prompt for targets and extra Buck2 flags.  Otherwise use the
-active region or DWIM when `buck2-dwim-enabled' is non-nil.  In a BUCK file
+active region or DWIM when `buck-dwim-enabled' is non-nil.  In a BUCK file
 with no rule at point, DWIM chooses the package's only target or prompts for
 target(s) when several exist."
   (interactive "P")
-  (let* ((targets (buck2--resolve-targets prefix))
-         (extra (buck2--maybe-read-extra-args prefix))
-         (args (buck2--command-args "test" extra targets)))
-    (buck2--run "test" args)))
+  (let* ((targets (buck--resolve-targets prefix))
+         (extra (buck--maybe-read-extra-args prefix))
+         (args (buck--command-args "test" extra targets)))
+    (buck--run "test" args)))
 
 ;;;###autoload
-(defun buck2-run (&optional prefix)
-  "Run a Buck2 target in a *buck2-run* buffer.
+(defun buck-run (&optional prefix)
+  "Run a Buck2 target in a *buck-run* buffer.
 With PREFIX, prompt for the target and extra Buck2 flags.  Always prompt for
 program arguments, which are passed after `--'.  Without PREFIX, use the
 active region or DWIM; in a BUCK file with no rule at point, DWIM chooses the
 package's only target or prompts for target(s) when several exist."
   (interactive "P")
-  (let* ((target (buck2--single-target prefix))
-         (extra (buck2--maybe-read-extra-args prefix))
-         (program-args (buck2--parse-args
+  (let* ((target (buck--single-target prefix))
+         (extra (buck--maybe-read-extra-args prefix))
+         (program-args (buck--parse-args
                         (read-string "Program arguments after --: ")))
-         (args (append (buck2--command-args "run" extra (list target))
+         (args (append (buck--command-args "run" extra (list target))
                        (when program-args
                          (cons "--" program-args)))))
-    (buck2--run "run" args)))
+    (buck--run "run" args)))
 
 ;;;###autoload
-(defun buck2-query (&optional prefix)
-  "Run a Buck2 query expression in a *buck2-query* buffer.
+(defun buck-query (&optional prefix)
+  "Run a Buck2 query expression in a *buck-query* buffer.
 Always prompt for the expression.  With PREFIX, also prompt for extra Buck2
 flags."
   (interactive "P")
   (let ((expression (read-string "Buck2 query expression: ")))
     (when (string-empty-p expression)
       (user-error "Query expression cannot be empty"))
-    (let* ((extra (buck2--maybe-read-extra-args prefix))
-           (args (buck2--command-args "query" extra (list expression))))
-      (buck2--run "query" args))))
+    (let* ((extra (buck--maybe-read-extra-args prefix))
+           (args (buck--command-args "query" extra (list expression))))
+      (buck--run "query" args))))
 
-(defun buck2--targets-buffer-fill (buffer pattern targets error)
+(defun buck--targets-buffer-fill (buffer pattern targets error)
   "Fill BUFFER with targets for PATTERN or ERROR."
   (when (buffer-live-p buffer)
     (with-current-buffer buffer
@@ -286,43 +286,43 @@ flags."
         (goto-char (point-min))
         (set-buffer-modified-p nil)))))
 
-(defun buck2--list-targets (pattern)
+(defun buck--list-targets (pattern)
   "Fetch and display Buck2 targets for PATTERN in a new buffer."
-  (let* ((root (or (ignore-errors (buck2--project-root default-directory))
+  (let* ((root (or (ignore-errors (buck--project-root default-directory))
                    (expand-file-name default-directory)))
-         (buffer (generate-new-buffer "*buck2-targets*")))
+         (buffer (generate-new-buffer "*buck-targets*")))
     (with-current-buffer buffer
-      (buck2-compilation-mode)
+      (buck-compilation-mode)
       (setq default-directory root)
       (let ((inhibit-read-only t))
         (insert (format "Fetching Buck2 targets for %s...\n" pattern))))
     (display-buffer buffer)
-    (setq buck2--last-command
-          (list "targets" pattern buck2-extra-args))
+    (setq buck--last-command
+          (list "targets" pattern buck-extra-args))
     (condition-case err
-        (buck2--fetch-targets
+        (buck--fetch-targets
          pattern
          (lambda (targets error)
-           (buck2--targets-buffer-fill
+           (buck--targets-buffer-fill
             buffer pattern targets error))
          t)
       (error
-       (buck2--targets-buffer-fill
+       (buck--targets-buffer-fill
         buffer pattern nil (error-message-string err))))
     buffer))
 
 ;;;###autoload
-(defun buck2-targets (&optional prefix)
-  "List Buck2 targets for the current package in a *buck2-targets* buffer.
+(defun buck-targets (&optional prefix)
+  "List Buck2 targets for the current package in a *buck-targets* buffer.
 With PREFIX, prompt for another package or target pattern.  With an active
 region, prefer a Buck2 target literal in the region, or use the region text
 as the pattern."
   (interactive "P")
-  (let ((default (ignore-errors (buck2--buffer-package-pattern))))
+  (let ((default (ignore-errors (buck--buffer-package-pattern))))
     (let ((pattern
            (cond
             ((use-region-p)
-             (or (car (buck2--targets-in-region))
+             (or (car (buck--targets-in-region))
                  (string-trim (buffer-substring-no-properties
                                (region-beginning) (region-end)))))
             (prefix
@@ -336,41 +336,41 @@ as the pattern."
                  (user-error "Cannot determine the current Buck2 package"))))))
       (when (or (null pattern) (string-empty-p pattern))
         (user-error "No Buck2 target pattern given"))
-      (buck2--list-targets pattern))))
+      (buck--list-targets pattern))))
 
 ;;;###autoload
-(defun buck2-clean (&optional prefix)
-  "Run `buck2 clean' in a *buck2-clean* buffer.
+(defun buck-clean (&optional prefix)
+  "Run `buck2 clean' in a *buck-clean* buffer.
 With PREFIX, prompt for extra Buck2 flags."
   (interactive "P")
-  (buck2--run "clean"
-              (buck2--command-args "clean"
-                                   (buck2--maybe-read-extra-args prefix)
+  (buck--run "clean"
+              (buck--command-args "clean"
+                                   (buck--maybe-read-extra-args prefix)
                                    nil)))
 
 ;;;###autoload
-(defun buck2-kill (&optional prefix)
-  "Run `buck2 kill' in a *buck2-kill* buffer.
+(defun buck-kill (&optional prefix)
+  "Run `buck2 kill' in a *buck-kill* buffer.
 With PREFIX, prompt for extra Buck2 flags."
   (interactive "P")
-  (buck2--run "kill"
-              (buck2--command-args "kill"
-                                   (buck2--maybe-read-extra-args prefix)
+  (buck--run "kill"
+              (buck--command-args "kill"
+                                   (buck--maybe-read-extra-args prefix)
                                    nil)))
 
 ;;;###autoload
-(defun buck2-last-command (&optional _prefix)
+(defun buck-last-command (&optional _prefix)
   "Re-run the last Buck2 invocation with the same arguments."
   (interactive "P")
-  (unless buck2--last-command
+  (unless buck--last-command
     (user-error "No Buck2 command has been run yet"))
-  (let ((kind (car buck2--last-command))
-        (args (cdr buck2--last-command)))
+  (let ((kind (car buck--last-command))
+        (args (cdr buck--last-command)))
     (if (equal kind "targets")
-        (let ((buck2-extra-args (nth 1 args)))
-          (buck2--list-targets (car args)))
-      (buck2--run kind args))))
+        (let ((buck-extra-args (nth 1 args)))
+          (buck--list-targets (car args)))
+      (buck--run kind args))))
 
-(provide 'buck2-commands)
+(provide 'buck-commands)
 
-;;; buck2-commands.el ends here
+;;; buck-commands.el ends here

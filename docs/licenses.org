@@ -9,7 +9,7 @@ texts are authoritative.
 - Original buck-mode code is licensed under the
   [[https://spdx.org/licenses/AGPL-3.0-or-later.html][AGPL-3.0-or-later]]
   (GNU Affero General Public License, version 3 or later).
-- =buck2-starlark-mode.el= contains code adapted from =bazel.el= and remains
+- =buck-starlark-mode.el= contains code adapted from =bazel.el= and remains
   under the
   [[https://spdx.org/licenses/Apache-2.0.html][Apache-2.0]] license.  The
   Google LLC copyright and Apache-2.0 notices must be retained when
@@ -23,17 +23,17 @@ texts are authoritative.
 - [[file:../LICENSES/Apache-2.0.txt][LICENSES/Apache-2.0.txt]] — Apache-2.0 text for the adapted =bazel.el= code.
 
 * File-level licensing
-- =AGPL-3.0-or-later=: =buck2-mode.el=, =buck2-commands.el=, =buck2-targets.el=,
-  =test/buck2-test.el=, =Justfile=, =devenv.nix=, and the project documentation
+- =AGPL-3.0-or-later=: =buck-mode.el=, =buck-commands.el=, =buck-targets.el=,
+  =test/buck-test.el=, =Justfile=, =devenv.nix=, and the project documentation
   and configuration covered by =REUSE.toml=.
-- =Apache-2.0=: =buck2-starlark-mode.el= (adapted from =bazel.el=).
+- =Apache-2.0=: =buck-starlark-mode.el= (adapted from =bazel.el=).
 - Files without convenient comment headers are annotated in
   [[file:../REUSE.toml][REUSE.toml]].
 
 * SPDX identifiers
 - =AGPL-3.0-or-later= — original buck-mode code; copyright 2026 Dietrich
   Daroch.
-- =Apache-2.0= — =buck2-starlark-mode.el=; copyright 2018-2023, 2026 Google
+- =Apache-2.0= — =buck-starlark-mode.el=; copyright 2018-2023, 2026 Google
   LLC, with modifications copyright 2026 Dietrich Daroch.
 
 The full SPDX license expressions and copyright notices are in the file

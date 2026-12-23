@@ -35,7 +35,7 @@ The =Justfile= is the command reference:
 | ~just reuse~     | Run ~reuse lint~ for SPDX/REUSE compliance          |
 | ~just check~     | Run ~compile~, ~lint~, ~reuse~, and ~test~          |
 | ~just ci~        | Alias for ~check~                                   |
-| ~just autoloads~ | Generate ~buck2-mode-autoloads.el~ (ignored by git) |
+| ~just autoloads~ | Generate ~buck-mode-autoloads.el~ (ignored by git) |
 | ~just clean~     | Remove generated =.elc= and autoloads files         |
 
 Recipes expect the devenv shell's ~emacs~ and ~reuse~ commands. Outside the
@@ -43,9 +43,9 @@ dev shell, ~just test~ and ~just compile~ still work with a suitable system
 Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
 
 * Testing
-- ERT tests live in =test/buck2-test.el= and run with batch Emacs
+- ERT tests live in =test/buck-test.el= and run with batch Emacs
   (~emacs --batch -Q~).
-- A fake ~buck2~ executable is supplied through a temporary ~buck2-executable~
+- A fake ~buck2~ executable is supplied through a temporary ~buck-executable~
   override, so tests do not require a real Buck2 project for parsing, DWIM,
   target discovery, completion, and command-argument tests. Some tests use
   fake scripts with predetermined output (including JSON-lines target data) to
@@ -53,8 +53,8 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
 - Tests currently cover:
   - Starlark mode activation, font-lock, and indentation.
   - DWIM target resolution and region target extraction.
-  - Command argument construction, =C-u= prompts, =buck2-run= program
-    arguments, =buck2-query=, and =buck2-last-command=.
+  - Command argument construction, =C-u= prompts, =buck-run= program
+    arguments, =buck-query=, and =buck-last-command=.
   - Shell-free argument passing, process output buffers, and concurrent
     invocations.
   - Diagnostic regexp registration, ~next-error~ navigation, and compilation
@@ -64,9 +64,9 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
     detection, multi-cell DWIM/build targets, off-target target selection
     (auto-selecting a sole target and prompting for several), project-scoped
     caching (including TTL expiry and forced refresh), async
-    completion-at-point, target prompt candidates, and the ~buck2-targets~
+    completion-at-point, target prompt candidates, and the ~buck-targets~
     listing command.
-  - The ~buck2-version~ command and the prefix-argument control over extra-flag
+  - The ~buck-mode-version~ command and the prefix-argument control over extra-flag
     prompting.
 - Real ~buck2~ output should be sampled when changing diagnostic parsing,
   result highlighting, or target discovery; the Buck2 CLI output format is the
@@ -82,7 +82,7 @@ menu, and optional LSP support.
 
 For local development, set ~BUCK_MODE_LOCAL_REPO~ to this repository before
 starting Spacemacs; the layer then uses a local ~file~ recipe for
-~buck2-mode~. The layer is not covered by this repository's ~just check~.
+~buck-mode~. The layer is not covered by this repository's ~just check~.
 Verify layer keybindings, ~which-key~ labels, the ~transient~ menu, and LSP
 behavior in a real Spacemacs session.
 
