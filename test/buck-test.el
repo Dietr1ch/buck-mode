@@ -120,16 +120,16 @@ If EXIT-CODE is non-nil, exit with that status."
       "printf '[fake] targets query\\n' >&2\n"
       "case \"$*\" in\n"
       "  *\"//foo:\"*)\n"
-      "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\"}' '{\"buck.package\":\"root//foo\",\"name\":\"baz\"}'\n"
+      "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\",\"buck.type\":\"prelude//rust/rules.bzl:rust_test\"}' '{\"buck.package\":\"root//foo\",\"name\":\"baz\",\"buck.type\":\"prelude//rust/rules.bzl:rust_binary\"}'\n"
       "    ;;\n"
       "  *\"src//package:\"*)\n"
-      "    printf '%s\\n' '{\"buck.package\":\"src//package\",\"name\":\"hello\"}'\n"
+      "    printf '%s\\n' '{\"buck.package\":\"src//package\",\"name\":\"hello\",\"buck.type\":\"prelude//rust/rules.bzl:rust_library\"}'\n"
       "    ;;\n"
       "  *\"//:\"*)\n"
-      "    printf '%s\\n' '{\"buck.package\":\"root//\",\"name\":\"hello\"}'\n"
+      "    printf '%s\\n' '{\"buck.package\":\"root//\",\"name\":\"hello\",\"buck.type\":\"prelude//rust/rules.bzl:rust_binary\"}'\n"
       "    ;;\n"
       "  *)\n"
-      "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\"}'\n"
+      "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\",\"buck.type\":\"prelude//rust/rules.bzl:rust_test\"}'\n"
       "    ;;\n"
       "esac\n"))
     (set-file-modes script #o755)
@@ -372,8 +372,8 @@ PACKAGE defaults to `root//foo'."
         (cl-letf (((symbol-function 'buck--fetch-targets-sync)
                    (lambda (_scope &optional _timeout)
                      '("//foo:bar")))
-                  ((symbol-function 'buck--read-targets)
-                   (lambda () (error "Target prompt should be skipped")))
+                 ((symbol-function 'buck--read-targets)
+                   (lambda (&rest _) (error "Target prompt should be skipped")))
                   ((symbol-function 'buck--read-extra-args)
                    (lambda () (error "Extra flags must not be prompted")))
                   ((symbol-function 'buck--run)
@@ -384,7 +384,7 @@ PACKAGE defaults to `root//foo'."
                    (lambda (_scope &optional _timeout)
                      '("//foo:bar" "//foo:baz")))
                   ((symbol-function 'buck--target-prompt-candidates)
-                   (lambda (_scope)
+                   (lambda (_scope &rest _)
                      '("//foo:bar" "//foo:baz" ":bar" ":baz")))
                   ((symbol-function 'completing-read-multiple)
                    (lambda (_prompt table &rest _)
@@ -414,7 +414,7 @@ PACKAGE defaults to `root//foo'."
       (let* ((buck-dwim-enabled t)
              (flags-read nil))
         (cl-letf (((symbol-function 'buck--read-targets)
-                   (lambda () '("//foo:bar")))
+                   (lambda (&rest _) '("//foo:bar")))
                   ((symbol-function 'buck--read-extra-args)
                    (lambda ()
                      (setq flags-read t)
@@ -696,6 +696,83 @@ PACKAGE defaults to `root//foo'."
               (should (equal (buck--read-targets) '(":bar")))))
         (buck-test--kill-buck-buffers)))))
 
+(ert-deftest buck-test-target-kind-filter ()
+  (buck-test--with-project
+    (buck-test--kill-buck-buffers)
+    (buck-test--reset-target-cache)
+    (let* ((fake (buck-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck-executable fake)
+           (buck-extra-args nil))
+      (unwind-protect
+          (buck-test--with-file-buffer file
+            (should (buck--target-test-rule-p
+                     "prelude//rust/rules.bzl:rust_test"))
+            (should (buck--target-test-rule-p "//rules:test_suite"))
+            (should-not (buck--target-test-rule-p
+                         "prelude//rust/rules.bzl:rust_binary"))
+            (should-not (buck--target-test-rule-p "//tools:test_runner"))
+            (should (equal (buck--target-prompt-targets "//foo:" 'build)
+                           '("//foo:bar" "//foo:baz")))
+            (should (equal (buck--target-prompt-targets "//foo:" 'test)
+                           '("//foo:bar")))
+            (let ((kinds (buck--targets-kinds-cached "//foo:")))
+              (should (equal (gethash "//foo:bar" kinds)
+                             "prelude//rust/rules.bzl:rust_test"))
+              (should (equal (gethash "//foo:baz" kinds)
+                             "prelude//rust/rules.bzl:rust_binary")))
+            (cl-letf (((symbol-function 'completing-read-multiple)
+                       (lambda (prompt table &rest _)
+                         (should (string-match-p "Target(s)" prompt))
+                         (should-not (string-match-p "default" prompt))
+                         (should (equal table '("//foo:bar" ":bar")))
+                         (list "//foo:bar")))
+                      ((symbol-function 'buck--run)
+                       (lambda (kind args) (list kind args)))
+                      ((symbol-function 'buck--read-extra-args)
+                       (lambda ()
+                         (error "Extra flags should not be prompted"))))
+              (let ((buck--prompt-extra-flags nil))
+                (should (equal (buck-test '(4))
+                               '("test" ("test" "//foo:bar")))))))
+        (buck-test--kill-buck-buffers)))))
+
+(ert-deftest buck-test-target-prompt-package-wide ()
+  (buck-test--with-project
+    (buck-test--kill-buck-buffers)
+    (buck-test--reset-target-cache)
+    (let* ((fake (buck-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck-executable fake)
+           (buck-extra-args nil)
+           (prompt nil)
+           (table nil))
+      (unwind-protect
+          (buck-test--with-file-buffer file
+            (goto-char (point-min))
+            (search-forward "name = \"hello\"")
+            (should (equal (buck--rule-target-at-point) "//foo:hello"))
+            (cl-letf (((symbol-function 'completing-read-multiple)
+                       (lambda (prompt-arg table-arg &rest _)
+                         (setq prompt prompt-arg
+                               table table-arg)
+                         (list "//foo:bar")))
+                      ((symbol-function 'buck--run)
+                       (lambda (kind args) (list kind args)))
+                      ((symbol-function 'buck--read-extra-args)
+                       (lambda ()
+                         (error "Extra flags should not be prompted"))))
+              (let ((buck--prompt-extra-flags nil))
+                (should (equal (buck-build '(4))
+                               '("build" ("build" "//foo:bar")))))))
+        (buck-test--kill-buck-buffers))
+      (should (equal prompt "Target(s): "))
+      (should-not (string-match-p "default" prompt))
+      (should (member "//foo:bar" table))
+      (should (member "//foo:baz" table))
+      (should (member ":bar" table))
+      (should (member ":baz" table)))))
+
 (ert-deftest buck-test-run-command ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
@@ -739,7 +816,7 @@ PACKAGE defaults to `root//foo'."
       (unwind-protect
           (buck-test--with-file-buffer file
             (cl-letf (((symbol-function 'buck--target-prompt-candidates)
-                       (lambda (_package) '("//foo:hello")))
+                       (lambda (_package &rest _) '("//foo:hello")))
                       ((symbol-function 'completing-read-multiple)
                        (lambda (prompt table &rest _)
                          (should (string-match-p "Target(s)" prompt))

@@ -17,10 +17,10 @@ in [[file:requirements.org][requirements]], planned order is in
   project/package cache, JSON-lines parsing, completion-at-point, and target
   prompt completion are implemented.
 - M4 (DWIM resolution, region extraction, and prefix prompts) is complete;
-  target prompts now use R4 completion, DWIM targets are cell-aware, and
-  off-target build/test/run selects a sole package target or prompts for
-  target(s).
-- M5 (tests and documentation) is complete: 29 ERT tests, byte-compile and
+  target prompts now use R4 completion over package targets (test targets for
+  test commands), DWIM targets are cell-aware, and off-target build/test/run
+  selects a sole relevant package target or prompts for target(s).
+- M5 (tests and documentation) is complete: 31 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
   implemented in the separate =spacemacs-layer-buck= repository. The layer
@@ -59,7 +59,7 @@ in [[file:requirements.org][requirements]], planned order is in
 
 - ~just check~ passes: ~just compile~ (byte-compile with warnings as errors),
   ~just lint~ (~package-lint~ with warnings as errors), ~just reuse~ (REUSE
-  lint), and ~just test~ (29 ERT tests).
+  lint), and ~just test~ (31 ERT tests).
 - Real ~buck2~ output has been sampled and checked manually for:
   - A parse failure with a =--> BUCK:4:1= location (clickable, =next-error=
     navigates correctly).
@@ -79,6 +79,9 @@ in [[file:requirements.org][requirements]], planned order is in
 - Off-target target-selection tests cover single-target auto-selection,
   multi-target prompting, at-point precedence, and the absence of an
   extra-flags prompt without a prefix argument.
+- Target-prompt tests cover package-wide candidate lists, the absence of an
+  at-point default, test-target filtering from Buck2 rule types, and command
+  wiring for build and test prefix prompts.
 - Version and prompt-control tests cover the loaded package version and library
   path reported by ~buck-mode-version~, and the fact that a prefix argument prompts
   for extra flags only when prompt control is enabled.

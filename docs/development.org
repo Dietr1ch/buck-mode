@@ -64,7 +64,8 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
     detection, multi-cell DWIM/build targets, off-target target selection
     (auto-selecting a sole target and prompting for several), project-scoped
     caching (including TTL expiry and forced refresh), async
-    completion-at-point, target prompt candidates, and the ~buck-targets~
+    completion-at-point, package-wide target prompt candidates (including
+    test-target filtering from Buck2 rule types), and the ~buck-targets~
     listing command.
   - The ~buck-mode-version~ command and the prefix-argument control over extra-flag
     prompting.

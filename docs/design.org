@@ -144,8 +144,9 @@ from the invoking buffer too.
   and the package path is relative to that cell root.
 - Cache entries are keyed by project root and package/pattern scope and carry a
   timestamp; entries older than ~buck-target-cache-ttl~ seconds are stale.
-  Including the project root prevents candidates from another Buck2 project
-  being reused.
+  Target caches also retain each target's ~buck.type~ rule kind from Buck2's
+  JSON-lines output. Including the project root prevents candidates from
+  another Buck2 project being reused.
 - Completion-at-point is registered in ~buck-mode~ and offered inside list
   attributes for target labels (=deps=, =exported_deps=, =data=, =resources=,
   =visibility=, =target_compatible_with=, and =exec_compatible_with=) in
@@ -157,24 +158,27 @@ from the invoking buffer too.
 - Candidates are cell-qualified labels: ~//path/to/pkg:target~ for the root
   cell and ~cell//path/to/pkg:target~ for other cells. ~:target~ shorthand is
   offered for targets in the same package.
-- Target prompts use ~completing-read-multiple~ with the same candidates. They
-  start a fetch if needed and wait up to ~buck-command-timeout~ seconds,
-  falling back to stale cached data. Commas and whitespace separate multiple
-  targets.
+- Target prompts use ~completing-read-multiple~ with package-wide candidates.
+  They start a fetch if needed and wait up to ~buck-command-timeout~ seconds,
+  falling back to stale cached data. Build and run prompts offer every target
+  in the package; test prompts filter to targets whose rule kind names a test
+  rule. Explicit prompt variants and prefix prompts do not use the rule at
+  point as a default. Commas and whitespace separate multiple targets.
 - Interactive ~buck-targets~ lists targets for the current package by default;
   prefix/region selects another package or pattern. It reuses the private
   helper, requests a fresh fetch, and stores enough state for
   ~buck-last-command~ to replay it.
 
 DWIM target resolution starts with the enclosing rule target. In a BUCK file
-with no enclosing rule, commands fetch the package's targets: a sole target is
-selected directly, while multiple targets prompt for target(s) without extra
-flags; the package target is the fallback when discovery fails or finds none.
-Other buffers fall back to the nearest ancestor package target, and the absence
-of any =BUCK= file is a clear ~user-error~. The public ~buck-dwim-target~
-helper remains a non-prompting single-target resolver; ~buck--dwim-targets~
-adds the off-target prompt. Region targets are parsed from target literals;
-prefix-arg prompting uses completion from =buck-targets.el=.
+with no enclosing rule, commands fetch the package's targets, filtered to
+test targets for test commands: a sole relevant target is selected directly,
+while multiple targets prompt for target(s) without extra flags; the package
+target is the fallback when discovery fails or finds none. Other buffers fall
+back to the nearest ancestor package target, and the absence of any =BUCK= file
+is a clear ~user-error~. The public ~buck-dwim-target~ helper remains a
+non-prompting single-target resolver; ~buck--dwim-targets~ adds the off-target
+prompt. Region targets are parsed from target literals; prefix-arg prompting
+uses package-wide completion from =buck-targets.el=.
 
 * LSP
 - LSP is optional and lives in the Spacemacs layer.
@@ -227,9 +231,9 @@ prefix-arg prompting uses completion from =buck-targets.el=.
    no separate Starlark language server is required.
 7. **Prefix-arg semantics**: as specified in R2. Off-target DWIM target
    selection prompts for targets without extra flags. The layer's explicit
-   prompt variants force target/expression prompts but bind
-   ~buck--prompt-extra-flags~ to the user's actual prefix, so extra flags are
-   prompted only with ~C-u~.
+   prompt variants force target/expression prompts over the package's relevant
+   targets (not the rule at point) but bind ~buck--prompt-extra-flags~ to the
+   user's actual prefix, so extra flags are prompted only with ~C-u~.
 8. **Target command split**: a private helper owns discovery/caching; the
    public ~buck-targets~ command lists targets and completion reuses the helper.
 

@@ -65,7 +65,9 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   prompt for targets and then for extra buck2 flags; ~buck-query~,
   ~buck-clean~, and ~buck-kill~ prompt for extra flags. ~buck-targets~ uses
   its prefix arg and region to specify a package or pattern. Without a prefix
-  arg, the DWIM/region rules in R5 apply.
+  arg, the DWIM/region rules in R5 apply. Target prompts list package targets
+  rather than the rule at point: build and run prompts list all package targets,
+  test prompts list test targets.
 - Off-target DWIM target selection (R5) prompts for targets without prompting
   for extra flags. Extra flags are requested only with a prefix argument.
 - ~buck-run~ prompts for program args after =--=.
@@ -109,6 +111,8 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 - Candidate format: cell-qualified labels such as ~src//path/to/pkg:target~ for
   non-root cells, ~//path/to/pkg:target~ for the root cell, and ~:target~
   shorthand when in the same package.
+- Target discovery retains each target's ~buck.type~ rule kind from the
+  ~--json-lines~ output so test prompts can filter to test targets.
 - Completion must be async-safe: never block the UI on a slow ~buck2~ call; use
   ~make-process~ with a sentinel and refresh ~completion-at-point~ when results
   arrive, or fall back to a synchronous call with a short timeout
@@ -119,11 +123,12 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   1. If point is inside a ~name = "..."~ attribute of a rule, use
      the cell-qualified label ~//<pkg>:<that-name>~ in the root cell, or
      ~cell//<pkg>:<that-name>~ in another cell.
-  2. Otherwise, if buffer is a ~BUCK~ file, fetch the package's targets. Use a
-     sole target directly; when several targets exist, prompt for target(s)
-     using R4 completion without an extra-flags prompt. Fall back to the
-     cell-qualified package label (Buck2's implicit rule-name = dir name) if
-     targets cannot be fetched or none are found.
+  2. Otherwise, if buffer is a ~BUCK~ file, fetch the package's targets
+     (filtering to test targets for a test command). Use a sole target
+     directly; when several targets exist, prompt for target(s) using R4
+     completion without an extra-flags prompt. Fall back to the cell-qualified
+     package label (Buck2's implicit rule-name = dir name) if targets cannot be
+     fetched or none are found.
   3. Otherwise, walk up from ~buffer-file-name~ to the nearest ancestor
      containing a ~BUCK~ file without leaving the current cell, and use that
      package's cell-qualified label.
@@ -136,7 +141,9 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 - With a region active: parse target literals out of the region text and use
   those.
 - With prefix arg on ~buck-build~, ~buck-test~, or ~buck-run~: prompt for
-  targets using R4 completion, then for extra buck2 flags (per R2).
+  package targets using R4 completion (test targets for ~buck-test~), then for
+  extra buck2 flags (per R2). The prompt is package-wide and does not default
+  to the rule at point.
 
 ** R6. Customization
 Group ~buck~:
@@ -195,24 +202,25 @@ installs keys and labels.
   works). In ~buck-starlark-mode~ buffers (which include BUCK/Starlark files,
   where ~buck-mode~ is enabled automatically):
 
-| Key   | Command               | Behavior                                                                                    |
-|-------+-----------------------+---------------------------------------------------------------------------------------------|
-| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags. |
-| ~, B~ | ~buck-build~ (prompt) | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
-| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.  |
-| ~, T~ | ~buck-test~ (prompt)  | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
-| ~, r~ | ~buck-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                |
-| ~, R~ | ~buck-run~ (prompt)   | Always prompt for target and program args; extra flags only with a prefix argument.         |
-| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                 |
-| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.  |
-| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                          |
-| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                      |
-| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                        |
-| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                 |
+| Key   | Command               | Behavior                                                                                         |
+|-------+-----------------------+--------------------------------------------------------------------------------------------------|
+| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.      |
+| ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s) with R4 completion; extra flags only with a prefix argument. |
+| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.       |
+| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s) with R4 completion; extra flags only with a prefix argument.    |
+| ~, r~ | ~buck-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                     |
+| ~, R~ | ~buck-run~ (prompt)   | Always prompt for a package target and program args; extra flags only with a prefix argument.    |
+| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                      |
+| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.       |
+| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                               |
+| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                           |
+| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                             |
+| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                      |
 
 Explicit prompt variants (uppercase keys and dispatch menu entries) force the
 target or query prompt, but ask for extra Buck2 flags only when the user
-supplies a prefix argument.
+supplies a prefix argument. Target prompt variants list package targets rather
+than the rule at point; ~buck-test~ prompt variants list test targets.
 
 - Global leader: the ~SPC B~ prefix mirrors the same command keys from any
   buffer (for example ~SPC B b~ build, ~SPC B t~ test, ~SPC B r~ run,

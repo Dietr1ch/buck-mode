@@ -39,7 +39,8 @@
 
 (defvar buck--target-cache (make-hash-table :test 'equal)
   "Cache of Buck2 target labels, keyed by (PROJECT-ROOT . SCOPE).
-Each value is (TIMESTAMP . TARGETS).")
+Each value is (TIMESTAMP TARGETS KINDS), where KINDS is a hash table
+mapping each target label to its Buck2 rule type.")
 
 (defvar buck--target-fetches (make-hash-table :test 'equal)
   "In-flight Buck2 target fetches, keyed by (PROJECT-ROOT . SCOPE).
@@ -328,29 +329,39 @@ ROOT-CELL is the current cell name.  Current-cell packages use
             (concat cell "//" pkg ":" name)))
       (concat package ":" name))))
 
-(defun buck--parse-target-output (text root-cell)
+(defun buck--parse-target-output (text root-cell &optional with-kinds)
   "Parse target output TEXT into a sorted list of labels.
 ROOT-CELL is used to normalize target labels.  Both Buck2's JSON-lines
-output and plain target-label lines are accepted."
-  (let (targets)
+output and plain target-label lines are accepted.  When WITH-KINDS is
+non-nil, return (TARGETS . KINDS), where KINDS maps target labels to their
+Buck2 rule types."
+  (let (targets
+        (kinds (when with-kinds (make-hash-table :test 'equal))))
     (dolist (line (split-string text "\n" t))
       (setq line (string-trim line))
       (cond
        ((string-prefix-p "{" line)
         (condition-case nil
-            (let* ((object (json-parse-string line :object-type 'hash-table))
+           (let* ((object (json-parse-string line :object-type 'hash-table))
                    (package (gethash "buck.package" object))
                    (name (gethash "name" object)))
               (when (and (stringp package) (stringp name))
-                (push (buck--normalize-target-label
-                       root-cell package name)
-                      targets)))
+                (let ((label (buck--normalize-target-label
+                              root-cell package name)))
+                  (push label targets)
+                  (when kinds
+                    (let ((kind (gethash "buck.type" object)))
+                      (when (stringp kind)
+                        (puthash label kind kinds)))))))
           (error nil)))
        ((string-match "\\`\\([^ \t\n:]*//[^ \t\n:]*\\):\\([^ \t\n:]+\\)\\'" line)
         (push (buck--normalize-target-label
                root-cell (match-string 1 line) (match-string 2 line))
               targets))))
-    (sort (delete-dups (nreverse targets)) #'string<)))
+    (let ((result (sort (delete-dups (nreverse targets)) #'string<)))
+      (if with-kinds
+          (cons result kinds)
+        result))))
 
 (defun buck--target-root (&optional directory)
   "Return the Buck2 project root for DIRECTORY, or its expanded fallback."
@@ -371,7 +382,18 @@ output and plain target-label lines are accepted."
 
 (defun buck--targets-cached (scope)
   "Return cached targets for SCOPE, including stale entries."
-  (cdr (gethash (buck--target-key scope) buck--target-cache)))
+  (let ((entry (gethash (buck--target-key scope) buck--target-cache)))
+    (when entry
+      (let ((targets (nth 1 entry)))
+        (if (stringp targets)
+            (cdr entry)
+          targets)))))
+
+(defun buck--targets-kinds-cached (scope)
+  "Return cached target rule types for SCOPE, or nil."
+  (let* ((entry (gethash (buck--target-key scope) buck--target-cache))
+         (kinds (nth 2 entry)))
+    (and (hash-table-p kinds) kinds)))
 
 (defun buck--finish-target-fetch (key buffer process root-cell)
   "Finish a target fetch for KEY in BUFFER using PROCESS."
@@ -384,10 +406,14 @@ output and plain target-label lines are accepted."
                            (eq (process-status process) 'exit)
                            (zerop (process-exit-status process))))
              (targets nil)
+             (kinds nil)
              (error nil))
         (if success
             (condition-case err
-                (setq targets (buck--parse-target-output output root-cell))
+                (let ((parsed (buck--parse-target-output
+                               output root-cell t)))
+                  (setq targets (car parsed)
+                        kinds (cdr parsed)))
               (error
                (setq success nil)
                (setq error (error-message-string err))))
@@ -399,7 +425,8 @@ output and plain target-label lines are accepted."
                            (process-status process))))))
         (remhash key buck--target-fetches)
         (when success
-          (puthash key (cons (float-time) targets) buck--target-cache))
+          (puthash key (list (float-time) targets kinds)
+                   buck--target-cache))
         (when (buffer-live-p buffer)
           (kill-buffer buffer))
         (dolist (callback callbacks)
@@ -481,6 +508,27 @@ it.  Fall back to stale cached data, if any, when the timeout expires."
       (accept-process-output nil 0.05)))
   (buck--targets-cached scope))
 
+(defun buck--target-test-rule-p (rule-type)
+  "Return non-nil when RULE-TYPE names a test rule."
+  (and (stringp rule-type)
+       (let ((name (if (string-match "\\([^/:]+\\)\\'" rule-type)
+                       (match-string 1 rule-type)
+                     rule-type)))
+         (or (string-match-p "\\(?:^\\|[-_]\\)tests?\\'" name)
+             (string-equal name "test_suite")))))
+
+(defun buck--filter-targets-for-kind (targets kinds kind)
+  "Return package TARGETS relevant to command KIND.
+KINDS maps target labels to Buck2 rule types.  Build and run prompts list
+all package targets; test prompts list test rule types when type metadata
+is available."
+  (if (and (eq kind 'test) kinds
+           (not (zerop (hash-table-count kinds))))
+      (seq-filter (lambda (target)
+                    (buck--target-test-rule-p (gethash target kinds)))
+                  targets)
+    targets))
+
 (defun buck--target-candidate-list (package-prefix targets)
   "Return completion candidates for PACKAGE-PREFIX from target labels TARGETS.
 PACKAGE-PREFIX is a cell-qualified package target prefix ending in a colon.
@@ -495,9 +543,16 @@ the same package."
                        targets))))
     (append targets shorthands)))
 
-(defun buck--target-prompt-candidates (package-prefix)
-  "Return completion candidates for PACKAGE-PREFIX, fetching if needed."
-  (let ((targets (buck--fetch-targets-sync package-prefix)))
+(defun buck--target-prompt-targets (package-prefix &optional kind)
+  "Return package targets for PACKAGE-PREFIX relevant to command KIND."
+  (let ((targets (buck--fetch-targets-sync package-prefix))
+        (kinds (buck--targets-kinds-cached package-prefix)))
+    (buck--filter-targets-for-kind targets kinds kind)))
+
+(defun buck--target-prompt-candidates (package-prefix &optional kind)
+  "Return completion candidates for PACKAGE-PREFIX and command KIND.
+Fetch targets if needed."
+  (let ((targets (buck--target-prompt-targets package-prefix kind)))
     (buck--target-candidate-list package-prefix targets)))
 
 (defun buck--target-list-open-p ()
