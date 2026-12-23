@@ -25,7 +25,7 @@ choices needed to start coding.
   =*.buck=, =*.bzl=, =*.star=, and first-line Starlark shebang/modeline
   markers).
 - Does not define Buck2 commands, target discovery, or LSP.
-- Based on vendored/adapted =bazel.el= from =bazelbuild/emacs-bazel-mode=;
+- Based on vendored/adapted =bazel.el= from =bazel-contrib/bazel.el=;
   original copyright and license headers are preserved.
 
 ** =buck2-mode.el=

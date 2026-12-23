@@ -1,8 +1,5 @@
 #+title: buck-mode: An emacs-mode for working with buck2
 
-This is a blank project.
-
-
 * Non-goals
 - Windows/Mac support
 - No BXL authoring support.
@@ -23,7 +20,7 @@ easy to specify.
 
 * Deliverables
 1. =buck2-mode.el= — main entry point, autoloads, keymap, customization group.
-2. =buck2-starlark-mode.el= — Starlark major mode (may vendor/adapt ~bazel.el~ from ~bazelbuild/emacs-bazel-mode~, MIT/Apache-2.0 compatible — preserve license headers).
+2. =buck2-starlark-mode.el= — Starlark major mode (may vendor/adapt ~bazel.el~ from ~bazel-contrib/bazel.el~, MIT/Apache-2.0 compatible — preserve license headers).
 3. =buck2-commands.el= — build/test/run/query command dispatch + compilation integration.
 4. =buck2-targets.el= — target discovery, completion-at-point, DWIM target resolution.
 5. =test/= — ERT tests covering target parsing, DWIM resolution, and completion candidates (mock ~buck2~ via ~executable-find~ override or a fake script).
@@ -228,7 +225,7 @@ package.el also generates autoloads during installation.
 - Use the devenv shell's isolated ~emacs~ for batch tests and interactive
   development; it keeps Emacs state under ~.devenv/emacs/home~ and clears the
   user's Nix Emacs profile load path.
-- The ~bazel.el~ reference is at ~bazelbuild/emacs-bazel-mode~; the command dispatch and target completion patterns there are directly adaptable.
+- The ~bazel.el~ reference is at ~bazel-contrib/bazel.el~; the command dispatch and target completion patterns there are directly adaptable.
 - Use ~buck2 --help~ output as the source of truth for flags; don't hardcode flag lists.
 - For diagnostic parsing, sample real ~buck2 build~ error output before writing regexes; the =--> path:line:col= format is the key target.
 - Keep the Spacemacs layer thin: all command/target/process logic lives in the core package; the layer only declares ~buck2-mode~, sets defaults, installs leader keys, and defines the dispatch menu. Verify bindings with ~which-key-show-top-level~ / ~describe-key~ in a real Spacemacs run.
