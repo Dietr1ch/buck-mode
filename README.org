@@ -4,15 +4,15 @@
 
 buck-mode is an Emacs package for working with Buck2. It provides Starlark
 editing, Buck2 command execution, asynchronous output buffers with diagnostic
-navigation, and DWIM target resolution. The core package needs only Emacs
-30.1+ and ~buck2~ on ~$PATH~; no third-party Emacs packages are required at
-runtime.
+navigation, target completion, and DWIM target resolution. The core package
+needs only Emacs 30.1+ and ~buck2~ on ~$PATH~; no third-party Emacs packages
+are required at runtime.
 
 * Status
 
-Core editing, command execution, and diagnostic navigation are implemented.
-Target completion and caching, the Spacemacs layer, and optional LSP
-integration are planned. See [[file:docs/status.org][current status]],
+Core editing, command execution, diagnostic navigation, and target completion
+are implemented. The Spacemacs layer and optional LSP integration are planned.
+See [[file:docs/status.org][current status]],
 [[file:docs/roadmap.org][roadmap]], and
 [[file:docs/requirements.org][requirements]].
 
@@ -34,19 +34,23 @@ From a checkout:
 
 Commands are bound under ~C-c b~ by default:
 
-| Key       | Command              | Summary |
-|-----------+----------------------+---------|
-| ~C-c b b~ | ~buck2-build~        | Build the DWIM or region target(s) |
-| ~C-c b t~ | ~buck2-test~         | Test the DWIM or region target(s) |
+| Key       | Command              | Summary                                                |
+|-----------+----------------------+--------------------------------------------------------|
+| ~C-c b b~ | ~buck2-build~        | Build the DWIM or region target(s)                     |
+| ~C-c b t~ | ~buck2-test~         | Test the DWIM or region target(s)                      |
 | ~C-c b r~ | ~buck2-run~          | Run a target; prompts for program arguments after =--= |
-| ~C-c b q~ | ~buck2-query~        | Prompt for and run a query expression |
-| ~C-c b d~ | ~buck2-targets~      | List targets for the current package |
-| ~C-c b c~ | ~buck2-clean~        | Run ~buck2 clean~ |
-| ~C-c b k~ | ~buck2-kill~         | Kill the Buck2 daemon |
-| ~C-c b l~ | ~buck2-last-command~ | Re-run the last invocation with the same arguments |
+| ~C-c b q~ | ~buck2-query~        | Prompt for and run a query expression                  |
+| ~C-c b d~ | ~buck2-targets~      | List targets for the current package                   |
+| ~C-c b c~ | ~buck2-clean~        | Run ~buck2 clean~                                      |
+| ~C-c b k~ | ~buck2-kill~         | Kill the Buck2 daemon                                  |
+| ~C-c b l~ | ~buck2-last-command~ | Re-run the last invocation with the same arguments     |
 
 With ~C-u~, build, test, and run prompt for targets and then extra Buck2
-flags; query, clean, and kill prompt for extra flags. See
+flags; query, clean, and kill prompt for extra flags. Target prompts offer
+completion from ~buck2 targets~. Build/test prompts accept multiple targets
+separated by commas or whitespace; run expects one. In BUCK files,
+~completion-at-point~ offers target labels inside target-label lists such as
+~deps = [...]~. See
 [[file:docs/requirements.org][requirements]] for the full command and DWIM
 semantics.
 
@@ -54,14 +58,14 @@ semantics.
 
 All variables belong to the ~buck2~ customization group.
 
-| Variable | Default | Purpose |
-|----------+---------+---------|
-| ~buck2-executable~ | ~"buck2"~ | Buck2 executable to invoke |
-| ~buck2-extra-args~ | ~nil~ | Arguments passed to every Buck2 invocation |
-| ~buck2-dwim-enabled~ | ~t~ | Use DWIM targets when no prefix arg or region is supplied |
-| ~buck2-keymap-prefix~ | ~"C-c b"~ | Prefix for ~buck2-mode~ commands |
-| ~buck2-target-cache-ttl~ | ~60~ | Target completion cache lifetime (target completion is not yet implemented) |
-| ~buck2-command-timeout~ | ~5~ | Synchronous query timeout (used by target completion when implemented) |
+| Variable                 | Default   | Purpose                                                   |
+|--------------------------+-----------+-----------------------------------------------------------|
+| ~buck2-executable~       | ~"buck2"~ | Buck2 executable to invoke                                |
+| ~buck2-extra-args~       | ~nil~     | Arguments passed to every Buck2 invocation                |
+| ~buck2-dwim-enabled~     | ~t~       | Use DWIM targets when no prefix arg or region is supplied |
+| ~buck2-keymap-prefix~    | ~"C-c b"~ | Prefix for ~buck2-mode~ commands                          |
+| ~buck2-target-cache-ttl~ | ~60~      | Target completion cache lifetime                          |
+| ~buck2-command-timeout~  | ~5~       | Synchronous target-prompt timeout                         |
 
 * Documentation
 

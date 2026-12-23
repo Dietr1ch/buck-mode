@@ -25,11 +25,12 @@
   (let ((root (file-name-as-directory
                (make-temp-file "buck2-test-project-" t))))
     (buck2-test--write (expand-file-name ".buckconfig" root)
-                       "[buildfile]\nname = prelude\n")
+                       "[cells]\nroot = .\n")
     (buck2-test--write (expand-file-name "foo/BUCK" root)
                        (concat "genrule(\n"
                                "    name = \"hello\",\n"
                                "    srcs = [\"a.txt\"],\n"
+                               "    deps = [\"//\"],\n"
                                ")\n"))
     (buck2-test--write (expand-file-name "foo/sub/file.bzl" root)
                        "x = 1\n")
@@ -97,6 +98,43 @@ If EXIT-CODE is non-nil, exit with that status."
     (set-file-modes script #o755)
     script))
 
+(defun buck2-test--fake-targets-executable (root)
+  "Create a fake Buck2 executable for target queries in ROOT."
+  (let ((script (expand-file-name "fake-buck2-targets" root)))
+    (buck2-test--write
+     script
+     (concat
+      "#!/usr/bin/env bash\n"
+      "sleep \"${BUCK2_TEST_SLEEP:-0}\"\n"
+      "printf '[fake] targets query\\n' >&2\n"
+      "case \"$*\" in\n"
+      "  *\"//foo:\"*)\n"
+      "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\"}' '{\"buck.package\":\"root//foo\",\"name\":\"baz\"}'\n"
+      "    ;;\n"
+      "  *\"//:\"*)\n"
+      "    printf '%s\\n' '{\"buck.package\":\"root//\",\"name\":\"hello\"}'\n"
+      "    ;;\n"
+      "  *)\n"
+      "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\"}'\n"
+      "    ;;\n"
+      "esac\n"))
+    (set-file-modes script #o755)
+    script))
+
+(defun buck2-test--reset-target-cache ()
+  "Clear cached and in-flight Buck2 target data."
+  (clrhash buck2--target-cache)
+  (clrhash buck2--target-fetches))
+
+(defun buck2-test--wait-for-targets (scope)
+  "Wait until the target fetch for SCOPE finishes in the current project."
+  (let ((key (buck2--target-key scope))
+        (deadline (+ (float-time) 5)))
+    (while (and (gethash key buck2--target-fetches)
+                (< (float-time) deadline))
+      (accept-process-output nil 0.05))
+    (should-not (gethash key buck2--target-fetches))))
+
 (defun buck2-test--wait-for-process (buffer)
   "Wait until BUFFER's process exits."
   (let ((deadline (+ (float-time) 5)))
@@ -119,7 +157,9 @@ If EXIT-CODE is non-nil, exit with that status."
                           shebang-file))
         (buck2-test--with-file-buffer file
           (should (eq major-mode 'buck2-starlark-mode))
-          (should (bound-and-true-p buck2-mode))))
+          (should (bound-and-true-p buck2-mode))
+          (should (memq 'buck2-completion-at-point
+                        completion-at-point-functions))))
       (buck2-test--with-file-buffer (expand-file-name "foo/BUCK" root)
         (should (eq (key-binding (kbd "C-c b b")) 'buck2-build))))))
 
@@ -173,7 +213,8 @@ If EXIT-CODE is non-nil, exit with that status."
       (search-forward "srcs")
       (should (equal (buck2-dwim-target) "//foo:hello")))
     (buck2-test--with-file-buffer (expand-file-name "foo/sub/file.bzl" root)
-      (should (equal (buck2-dwim-target) "//foo:")))
+      (should (equal (buck2-dwim-target) "//foo:"))
+      (should (equal (buck2--buffer-package-name) "foo")))
     (buck2-test--with-file-buffer (expand-file-name "bar/plain.txt" root)
       (should-error (buck2-dwim-target) :type 'user-error))))
 
@@ -252,20 +293,127 @@ If EXIT-CODE is non-nil, exit with that status."
 (ert-deftest buck2-test-targets-command ()
   (buck2-test--with-project
     (buck2-test--kill-buck2-buffers)
-    (let* ((fake (buck2-test--fake-executable root))
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (let ((out (buck2-targets)))
+              (buck2-test--wait-for-targets "//foo:")
+              (should (equal (buffer-name out) "*buck2-targets*"))
+              (with-current-buffer out
+                (should (eq major-mode 'buck2-compilation-mode))
+                (should (string-match-p
+                         (regexp-quote "Targets for //foo:") (buffer-string)))
+                (should (string-match-p
+                         (regexp-quote "//foo:bar") (buffer-string)))
+                (should (string-match-p
+                         (regexp-quote "//foo:baz") (buffer-string))))
+              (should (equal buck2--last-command
+                             '("targets" "//foo:" nil)))
+              (let ((second (buck2-last-command)))
+                (buck2-test--wait-for-targets "//foo:")
+                (should (equal (buffer-name second) "*buck2-targets*<2>"))
+                (with-current-buffer second
+                  (should (string-match-p
+                           (regexp-quote "//foo:bar") (buffer-string)))))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-target-parsing ()
+  (let ((text (concat
+               "[2026-12-23T14:03:48.743-03:00] Starting new buck2 daemon...\n"
+               "{\"buck.package\":\"root//foo\",\"name\":\"bar\"}\n"
+               "{\"buck.package\":\"root//foo\",\"name\":\"baz\"}\n"
+               "{\"buck.package\":\"root//\",\"name\":\"hello\"}\n"
+               "{\"buck.package\":\"other//pkg\",\"name\":\"qux\"}\n"
+               "root//foo:bar\n"
+               "[2026-12-23T14:03:48.743-03:00] Build ID: abc\n"
+               "{not json\n")))
+    (should (equal (buck2--parse-target-output text "root")
+                   '("//:hello" "//foo:bar" "//foo:baz" "other//pkg:qux")))))
+
+(ert-deftest buck2-test-target-fetch-cache ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck2-executable fake)
            (buck2-extra-args nil))
       (unwind-protect
           (buck2-test--with-file-buffer file
-            (let ((out (buck2-targets)))
-              (buck2-test--wait-for-process out)
-              (should (equal (buffer-name out) "*buck2-targets*"))
-              (with-current-buffer out
-                (should (string-match-p
-                         (regexp-quote "<targets>") (buffer-string)))
-                (should (string-match-p
-                         (regexp-quote "<//foo:>") (buffer-string))))))
+            (should (equal (buck2--root-cell-name root) "root"))
+            (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                           '("//foo:bar" "//foo:baz")))
+            (should (equal (buck2--fetch-targets-sync "//:" 5)
+                           '("//:hello")))
+            (should (buck2--targets-fresh-p "//foo:"))
+            (let ((buck2-executable "no-such-buck2"))
+              (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                             '("//foo:bar" "//foo:baz"))))
+            (let ((buck2-target-cache-ttl -1))
+              (should-not (buck2--targets-fresh-p "//foo:"))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-target-completion ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (process-environment
+            (cons "BUCK2_TEST_SLEEP=0.2" process-environment)))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (goto-char (point-min))
+            (search-forward "deps = [\"//")
+            (should-not (buck2--targets-fresh-p "//foo:"))
+            (should-not (buck2-completion-at-point))
+            (should (gethash (buck2--target-key "//foo:")
+                             buck2--target-fetches))
+            (buck2-test--wait-for-targets "//foo:")
+            (let ((result (buck2-completion-at-point)))
+              (should result)
+              (should (>= (nth 1 result) (nth 0 result)))
+              (let ((candidates (nth 2 result)))
+                (should (member "//foo:bar" candidates))
+                (should (member "//foo:baz" candidates))
+                (should (member ":bar" candidates))
+                (should (member ":baz" candidates))))
+            (goto-char (point-min))
+            (search-forward "srcs = [\"")
+            (should-not (buck2-completion-at-point))
+            (goto-char (point-min))
+            (search-forward "name = \"hello")
+            (should-not (buck2-completion-at-point)))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-target-prompt ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                           '("//foo:bar" "//foo:baz")))
+            (cl-letf (((symbol-function 'completing-read-multiple)
+                       (lambda (prompt table &rest _)
+                         (should (string-match-p "Target(s)" prompt))
+                         (should (member "//foo:bar" table))
+                         (should (member ":bar" table))
+                         (should (member "//foo:baz" table))
+                         (should (member ":baz" table))
+                         (list ":bar"))))
+              (should (equal (buck2--read-targets) '(":bar")))))
         (buck2-test--kill-buck2-buffers)))))
 
 (ert-deftest buck2-test-run-command ()
@@ -310,11 +458,16 @@ If EXIT-CODE is non-nil, exit with that status."
            (buck2--last-command nil))
       (unwind-protect
           (buck2-test--with-file-buffer file
-            (cl-letf (((symbol-function 'read-string)
+            (cl-letf (((symbol-function 'buck2--target-prompt-candidates)
+                       (lambda (_package) '("//foo:hello")))
+                      ((symbol-function 'completing-read-multiple)
+                       (lambda (prompt table &rest _)
+                         (should (string-match-p "Target(s)" prompt))
+                         (should (equal table '("//foo:hello")))
+                         (list "//foo:hello")))
+                      ((symbol-function 'read-string)
                        (lambda (prompt &rest _)
                          (cond
-                          ((string-match-p "Target(s)" prompt)
-                           "//foo:hello")
                           ((string-match-p "Extra Buck2 flags" prompt)
                            "--keep-going")
                           ((string-match-p "Program arguments" prompt)

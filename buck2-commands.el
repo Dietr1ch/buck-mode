@@ -14,11 +14,11 @@
 
 (require 'buck2-targets)
 (require 'compile)
+(require 'crm)
 (require 'font-lock)
 (require 'seq)
 (require 'subr-x)
 
-(defvar buck2-executable)
 (defvar buck2-extra-args)
 (defvar buck2-dwim-enabled)
 
@@ -85,13 +85,6 @@ lines are highlighted by status."
     (list "\\_<error\\_>:" 0 'compilation-error-face 'prepend)
     (list "\\_<warning\\_>:" 0 'compilation-warning-face 'prepend))))
 
-(defun buck2--resolve-executable ()
-  "Return the absolute path to the configured Buck2 executable."
-  (let ((executable (executable-find buck2-executable)))
-    (unless executable
-      (user-error "Cannot find Buck2 executable %S" buck2-executable))
-    executable))
-
 (defun buck2--run (kind args)
   "Run the Buck2 executable with ARGS in a new output buffer.
 KIND names the output buffer as *buck2-KIND*.  ARGS is the complete argument
@@ -137,14 +130,28 @@ list after the executable.  Return the output buffer."
   "Prompt for extra Buck2 flags and return them as an argument list."
   (buck2--parse-args (read-string "Extra Buck2 flags: ")))
 
+(defconst buck2--target-separator
+  (propertize "[ \t,]+"
+              'separator ","
+              'description "comma- or space-separated targets")
+  "Separator regexp for multiple Buck2 targets in prompts.")
+
 (defun buck2--read-targets ()
-  "Prompt for one or more Buck2 targets."
+  "Prompt for one or more Buck2 targets with completion.
+Separate multiple targets with commas or whitespace."
   (let* ((default (ignore-errors (buck2-dwim-target)))
+         (crm-separator buck2--target-separator)
+         (package (buck2--buffer-package-name))
+         (candidates (when package
+                       (condition-case nil
+                           (buck2--target-prompt-candidates package)
+                         (error nil))))
          (prompt (if default
                      (format "Target(s) (default %s): " default)
                    "Target(s): "))
-         (input (read-string prompt nil nil default)))
-    (or (buck2--parse-args input)
+         (input (completing-read-multiple
+                 prompt candidates nil nil nil nil default)))
+    (or (seq-remove #'string-empty-p input)
         (user-error "No targets given"))))
 
 (defun buck2--resolve-targets (prefix)
@@ -227,6 +234,46 @@ flags."
            (args (buck2--command-args "query" extra (list expression))))
       (buck2--run "query" args))))
 
+(defun buck2--targets-buffer-fill (buffer pattern targets error)
+  "Fill BUFFER with targets for PATTERN or ERROR."
+  (when (buffer-live-p buffer)
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t))
+        (erase-buffer)
+        (insert (format "Targets for %s\n" pattern))
+        (cond
+         (error (insert (format "Error: %s\n" error)))
+         (targets (dolist (target targets)
+                    (insert target "\n")))
+         (t (insert "No targets found.\n")))
+        (goto-char (point-min))
+        (set-buffer-modified-p nil)))))
+
+(defun buck2--list-targets (pattern)
+  "Fetch and display Buck2 targets for PATTERN in a new buffer."
+  (let* ((root (or (ignore-errors (buck2--project-root default-directory))
+                   (expand-file-name default-directory)))
+         (buffer (generate-new-buffer "*buck2-targets*")))
+    (with-current-buffer buffer
+      (buck2-compilation-mode)
+      (setq default-directory root)
+      (let ((inhibit-read-only t))
+        (insert (format "Fetching Buck2 targets for %s...\n" pattern))))
+    (display-buffer buffer)
+    (setq buck2--last-command
+          (list "targets" pattern buck2-extra-args))
+    (condition-case err
+        (buck2--fetch-targets
+         pattern
+         (lambda (targets error)
+           (buck2--targets-buffer-fill
+            buffer pattern targets error))
+         t)
+      (error
+       (buck2--targets-buffer-fill
+        buffer pattern nil (error-message-string err))))
+    buffer))
+
 ;;;###autoload
 (defun buck2-targets (&optional prefix)
   "List Buck2 targets for the current package in a *buck2-targets* buffer.
@@ -252,8 +299,7 @@ as the pattern."
                  (user-error "Cannot determine the current Buck2 package"))))))
       (when (or (null pattern) (string-empty-p pattern))
         (user-error "No Buck2 target pattern given"))
-      (buck2--run "targets"
-                  (buck2--command-args "targets" nil (list pattern))))))
+      (buck2--list-targets pattern))))
 
 ;;;###autoload
 (defun buck2-clean (&optional prefix)
@@ -281,7 +327,12 @@ With PREFIX, prompt for extra Buck2 flags."
   (interactive "P")
   (unless buck2--last-command
     (user-error "No Buck2 command has been run yet"))
-  (buck2--run (car buck2--last-command) (cdr buck2--last-command)))
+  (let ((kind (car buck2--last-command))
+        (args (cdr buck2--last-command)))
+    (if (equal kind "targets")
+        (let ((buck2-extra-args (nth 1 args)))
+          (buck2--list-targets (car args)))
+      (buck2--run kind args))))
 
 (provide 'buck2-commands)
 

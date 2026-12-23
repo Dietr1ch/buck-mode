@@ -47,8 +47,9 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
   (~emacs --batch -Q~).
 - A fake ~buck2~ executable is supplied through a temporary ~buck2-executable~
   override, so tests do not require a real Buck2 project for parsing, DWIM,
-  completion, and command-argument tests. Some tests also use a fake script
-  with predetermined output to exercise compilation navigation.
+  target discovery, completion, and command-argument tests. Some tests use
+  fake scripts with predetermined output (including JSON-lines target data) to
+  exercise compilation navigation and target completion.
 - Tests currently cover:
   - Starlark mode activation, font-lock, and indentation.
   - DWIM target resolution and region target extraction.
@@ -58,8 +59,12 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
     invocations.
   - Diagnostic regexp registration, ~next-error~ navigation, and compilation
     result highlighting.
-- Real ~buck2~ output should be sampled when changing diagnostic parsing or
-  result highlighting; the Buck2 CLI output format is the source of truth.
+  - Target JSON-line/plain-label parsing, cell-qualified label normalization,
+    project-scoped caching, async completion-at-point, target prompt candidates,
+    and the ~buck2-targets~ listing command.
+- Real ~buck2~ output should be sampled when changing diagnostic parsing,
+  result highlighting, or target discovery; the Buck2 CLI output format is the
+  source of truth.
 - Add or adjust tests with every behavior change. Keep the suite runnable with
   ~just test~ and keep it green before moving on.
 

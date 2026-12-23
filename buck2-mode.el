@@ -26,6 +26,7 @@
 (declare-function buck2-clean "buck2-commands" (&optional arg))
 (declare-function buck2-kill "buck2-commands" (&optional arg))
 (declare-function buck2-last-command "buck2-commands" (&optional arg))
+(declare-function buck2-completion-at-point "buck2-targets" ())
 
 (defgroup buck2 nil
   "Editing and command support for the Buck2 build system."
@@ -54,7 +55,9 @@ See `buck2-dwim-target' for the resolution rules."
   :group 'buck2)
 
 (defcustom buck2-command-timeout 5
-  "Maximum number of seconds to wait for a synchronous Buck2 query."
+  "Maximum seconds to wait for a synchronous Buck2 query.
+For example, this bounds target prompt completion when no cached targets
+are available."
   :type 'integer
   :group 'buck2)
 
@@ -107,7 +110,12 @@ The commands are bound under `buck2-keymap-prefix', which defaults to
 the `C-c b' prefix."
   :lighter " Buck2"
   :keymap buck2-mode-map
-  :group 'buck2)
+  :group 'buck2
+  (if buck2-mode
+      (add-hook 'completion-at-point-functions
+                #'buck2-completion-at-point 0 :local)
+    (remove-hook 'completion-at-point-functions
+                 #'buck2-completion-at-point :local)))
 
 ;;;###autoload
 (add-to-list 'auto-mode-alist
