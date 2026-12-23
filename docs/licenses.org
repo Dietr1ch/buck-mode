@@ -1,0 +1,53 @@
+#+title: buck-mode licenses
+# SPDX-FileCopyrightText: 2026 Dietrich Daroch
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+This page is a short guide to the licensing of buck-mode.  The linked license
+texts are authoritative.
+
+* Summary
+
+- Original buck-mode code is licensed under the
+  [[https://spdx.org/licenses/AGPL-3.0-or-later.html][AGPL-3.0-or-later]]
+  (GNU Affero General Public License, version 3 or later).
+- =buck2-starlark-mode.el= contains code adapted from =bazel.el= and remains
+  under the
+  [[https://spdx.org/licenses/Apache-2.0.html][Apache-2.0]] license.  The
+  Google LLC copyright and Apache-2.0 notices must be retained when
+  redistributing that file.
+- The combined repository can be distributed under AGPL-3.0-or-later provided
+  the Apache-2.0 notice and license text for the adapted file are included.
+
+* License texts
+
+- [[file:../LICENSE][LICENSE]] — project-level AGPL-3.0-or-later text.
+- [[file:../LICENSES/AGPL-3.0-or-later.txt][LICENSES/AGPL-3.0-or-later.txt]] — SPDX-named copy used by REUSE.
+- [[file:../LICENSES/Apache-2.0.txt][LICENSES/Apache-2.0.txt]] — Apache-2.0 text for the adapted =bazel.el= code.
+
+* File-level licensing
+
+- =AGPL-3.0-or-later=: =buck2-mode.el=, =buck2-commands.el=, =buck2-targets.el=,
+  =test/buck2-test.el=, =Justfile=, =devenv.nix=, and the project documentation
+  and configuration covered by =REUSE.toml=.
+- =Apache-2.0=: =buck2-starlark-mode.el= (adapted from =bazel.el=).
+- Files without convenient comment headers are annotated in
+  [[file:../REUSE.toml][REUSE.toml]].
+
+* SPDX identifiers
+
+- =AGPL-3.0-or-later= — original buck-mode code; copyright 2026 Dietrich
+  Daroch.
+- =Apache-2.0= — =buck2-starlark-mode.el=; copyright 2018-2023, 2026 Google
+  LLC, with modifications copyright 2026 Dietrich Daroch.
+
+The full SPDX license expressions and copyright notices are in the file
+headers and [[file:../REUSE.toml][REUSE.toml]].
+
+* Verify
+
+Run ~just reuse~ (or ~reuse lint~) to check SPDX/REUSE compliance.  It is
+included in ~just check~.
+
+* See also
+
+- [[file:../README.org][README.org]] — project goals, usage, and license section.

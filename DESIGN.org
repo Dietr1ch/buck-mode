@@ -15,6 +15,9 @@ choices needed to start coding.
 - No Windows/Mac support and no BXL authoring support.
 - Runtime requirements are Emacs 30.1+ and ~buck2~ on ~$PATH~. No separate
   Starlark language server is required: LSP uses the built-in ~buck2 lsp~.
+- License: original code is AGPL-3.0-or-later; ~buck2-starlark-mode.el~
+  retains the Apache-2.0 license of the adapted =bazel.el= code.  See
+  =LICENSE=, =LICENSES/=, and =REUSE.toml=.  Source files carry SPDX tags.
 
 * Module boundaries
 
@@ -178,12 +181,13 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
   selection/naming for concurrent invocations.
 - Source files must byte-compile without warnings and pass ~package-lint~.
 - The =Justfile= provides the standard flows: ~just test~, ~just compile~,
-  ~just lint~, ~just check~, ~just autoloads~, and ~just clean~.
+  ~just lint~, ~just reuse~, ~just check~, ~just autoloads~, and ~just clean~.
 
 * Development environment
 
-- ~devenv.nix~ provides ~buck2~, ~just~, ~git~, ~emacs-lsp-booster~, and the
-  ~emacs~/~emacsclient~ wrappers, backed by an Emacs with ~package-lint~.
+- ~devenv.nix~ provides ~buck2~, ~just~, ~reuse~, ~git~,
+  ~emacs-lsp-booster~, and the ~emacs~/~emacsclient~ wrappers, backed by an
+  Emacs with ~package-lint~.
 - The ~emacs~/~emacsclient~ wrappers run with a project-local ~$HOME~ and XDG
   tree under =.devenv/emacs/home=, clear ~NIX_PROFILES~, and unset
   ~EMACSLOADPATH~/~EMACSNATIVELOADPATH~. This keeps Emacs isolated from the

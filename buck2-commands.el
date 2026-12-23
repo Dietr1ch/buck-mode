@@ -1,5 +1,8 @@
 ;;; buck2-commands.el --- Buck2 command dispatch and output buffers -*- lexical-binding: t; -*-
 
+;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Interactive Buck2 commands, asynchronous process execution, and the

@@ -1,6 +1,10 @@
 ;;; buck2-starlark-mode.el --- Starlark major mode for Buck2 -*- lexical-binding: t; -*-
 
-;; Adapted from bazel.el in https://github.com/bazel-contrib/bazel.el
+;; SPDX-License-Identifier: Apache-2.0
+;; SPDX-FileCopyrightText: 2018-2023, 2026 Google LLC
+;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
+;; Adapted and modified for buck2-mode from bazel.el in
+;; https://github.com/bazel-contrib/bazel.el
 ;; Copyright (C) 2018-2023, 2026 Google LLC
 
 ;; Licensed under the Apache License, Version 2.0 (the "License");
@@ -14,6 +18,7 @@
 ;; WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
+;; The full license text is in LICENSES/Apache-2.0.txt.
 
 ;;; Commentary:
 

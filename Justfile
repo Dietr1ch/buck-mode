@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 Dietrich Daroch
+
 # Justfile for buck-mode
 #
 # Notes:
@@ -44,8 +47,12 @@ lint:
 	  buck2-mode.el buck2-starlark-mode.el \
 	  buck2-commands.el buck2-targets.el
 
+# Verify SPDX/REUSE compliance
+reuse:
+	reuse lint
+
 # Run all checks and tests
-check: compile lint test
+check: compile lint reuse test
 
 # Alias for running everything CI would run
 ci: check

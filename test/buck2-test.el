@@ -1,5 +1,8 @@
 ;;; buck2-test.el --- ERT tests for buck2-mode -*- lexical-binding: t; -*-
 
+;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Run with:

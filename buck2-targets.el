@@ -1,5 +1,8 @@
 ;;; buck2-targets.el --- Target discovery and DWIM for Buck2 -*- lexical-binding: t; -*-
 
+;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
 ;;; Commentary:
 
 ;; Target labels, DWIM resolution, and region target extraction for buck2-mode.

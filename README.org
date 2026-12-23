@@ -29,6 +29,10 @@ easy to specify.
 8. =spacemacs/buck-mode/= — Spacemacs layer (~packages.el=, =config.el=, =funcs.el=, =keybindings.el=, =readme.org=) providing zero-config integration, leader-key bindings, ~which-key~ labels, and a dispatch menu.
 9. =DESIGN.org= — settled design decisions and rationale.
 10. =Justfile= — documented development commands (test, compile, lint, check, autoloads, clean).
+11. =LICENSE= — GNU AGPL-3.0 or later for the original code.
+12. =LICENSES/= — SPDX-named license texts (AGPL-3.0-or-later and Apache-2.0).
+13. =REUSE.toml= — SPDX/REUSE annotations for files without comment headers.
+14. =docs/licenses.org= — human-readable license overview and links.
 
 * Functional requirements
 
@@ -172,10 +176,11 @@ user's Chemacs/Spacemacs configuration, packages, or site-lisp. Any stock
 Spacemacs used to test the layer can be installed under that project-local home
 without touching the user's own setup. Batch runs should still use
 ~emacs --batch -Q~. The shell also provides ~buck2~, ~just~, and
-~emacs-lsp-booster~; the isolated Emacs includes ~package-lint~ for ~just lint~.
-Use ~just test~, ~just compile~, ~just lint~, and ~just check~ for the usual
-flows. ~just autoloads~ generates ~buck2-mode-autoloads.el~ (ignored by git);
-package.el also generates autoloads during installation.
+~reuse~, and ~emacs-lsp-booster~; the isolated Emacs includes ~package-lint~
+for ~just lint~. Use ~just test~, ~just compile~, ~just lint~, ~just reuse~,
+and ~just check~ for the usual flows. ~just autoloads~ generates
+~buck2-mode-autoloads.el~ (ignored by git); package.el also generates autoloads
+during installation.
 
 * Acceptance criteria
 
@@ -229,3 +234,15 @@ package.el also generates autoloads during installation.
 - Use ~buck2 --help~ output as the source of truth for flags; don't hardcode flag lists.
 - For diagnostic parsing, sample real ~buck2 build~ error output before writing regexes; the =--> path:line:col= format is the key target.
 - Keep the Spacemacs layer thin: all command/target/process logic lives in the core package; the layer only declares ~buck2-mode~, sets defaults, installs leader keys, and defines the dispatch menu. Verify bindings with ~which-key-show-top-level~ / ~describe-key~ in a real Spacemacs run.
+
+* License
+
+The original code in this repository is licensed under the GNU Affero General
+Public License, version 3 or (at your option) any later version; see =LICENSE=.
+
+~buck2-starlark-mode.el~ contains code adapted and modified from =bazel.el=
+and remains licensed under the Apache License, Version 2.0; see
+=LICENSES/Apache-2.0.txt=. The Google copyright and Apache-2.0 notices in that
+file must be retained.  SPDX identifiers and copyright notices are carried in
+the source file headers; =REUSE.toml= covers the remaining files.  See
+[[file:docs/licenses.org][docs/licenses.org]] for a guided overview.

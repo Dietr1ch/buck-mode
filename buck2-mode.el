@@ -1,5 +1,8 @@
 ;;; buck2-mode.el --- Buck2 command support -*- lexical-binding: t; -*-
 
+;; SPDX-FileCopyrightText: 2026 Dietrich Daroch
+;; SPDX-License-Identifier: AGPL-3.0-or-later
+
 ;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
