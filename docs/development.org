@@ -20,8 +20,8 @@ The repository uses ~devenv~ (=devenv.nix=). Enter the dev shell with
 - The wrapped Emacs is built with ~emacsWithPackages~ and includes
   ~package-lint~ for ~just lint~.
 - Batch invocations use ~emacs --batch -Q~ to avoid loading any project-local
-  init file. A stock Spacemacs used to test the layer can be installed under
-  the project-local Emacs home without touching the user's own setup.
+  init file. A stock Spacemacs used to test the separate layer can be installed
+  under the project-local Emacs home without touching the user's own setup.
 
 * Commands
 The =Justfile= is the command reference:
@@ -68,6 +68,18 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
   source of truth.
 - Add or adjust tests with every behavior change. Keep the suite runnable with
   ~just test~ and keep it green before moving on.
+
+* Spacemacs layer
+The Spacemacs layer is maintained in its own repository,
+[[https://github.com/Dietr1ch/spacemacs-layer-buck][spacemacs-layer-buck]].
+Its README documents installation, configuration, key bindings, the dispatch
+menu, and optional LSP support.
+
+For local development, set ~BUCK_MODE_LOCAL_REPO~ to this repository before
+starting Spacemacs; the layer then uses a local ~file~ recipe for
+~buck2-mode~. The layer is not covered by this repository's ~just check~.
+Verify layer keybindings, ~which-key~ labels, the ~transient~ menu, and LSP
+behavior in a real Spacemacs session.
 
 * Verification
 - ~just check~ is the expected pre-commit gate.

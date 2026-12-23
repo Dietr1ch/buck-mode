@@ -20,8 +20,11 @@ in [[file:requirements.org][requirements]], planned order is in
   target prompts now use R4 completion.
 - M5 (tests and documentation) is complete: 23 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
-- M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is not
-  started.
+- M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
+  implemented in the separate =spacemacs-layer-buck= repository. The layer
+  files, package recipe, leader bindings, ~which-key~ labels, dispatch command,
+  and LSP wiring are in place; a full interactive Spacemacs session check is
+  still pending.
 
 * Requirement status
 
@@ -33,22 +36,22 @@ in [[file:requirements.org][requirements]], planned order is in
 | R4 Target completion  | Done        | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, project/package cache with TTL, and target prompt completion are implemented.      |
 | R5 DWIM resolution    | Done        | Rule-name, package, and ancestor resolution plus region parsing are implemented; prefix prompts use R4 completion.                                              |
 | R6 Customization      | Done        | All variables exist and are used; ~buck2-target-cache-ttl~ governs cache freshness and ~buck2-command-timeout~ bounds synchronous prompt fetches.               |
-| R7 Spacemacs layer    | Not started | Planned for M6, including local/global leader keys, =which-key= labels, the dispatch menu, and optional LSP wiring.                                             |
+| R7 Spacemacs layer    | Implemented (live check pending) | Separate =spacemacs-layer-buck= repository with layer name =buck=, package recipe, local/global leader keys, =which-key= labels, dispatch menu, and optional LSP wiring. |
 | Technical constraints | Met         | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean. |
 
 * Acceptance criteria
 
-| # | Criterion                                                                   | Status           |
-|---+-----------------------------------------------------------------------------+------------------|
-| 1 | Opening a BUCK file activates Starlark highlighting and Buck2 commands      | Done             |
-| 2 | =C-c b b= builds =//<pkg>:= and shows output in =*buck2-build*=             | Done             |
-| 3 | Target completion after =buck2 build =                                      | Done             |
-| 4 | Failing build diagnostics are clickable and =next-error= navigates          | Done             |
-| 5 | Concurrent =buck2 test= invocations get separate buffers                    | Done             |
-| 6 | ERT suite passes and byte-compilation has zero warnings                     | Done             |
-| 7 | Spacemacs local-leader menu, =which-key= labels, DWIM build/prompt variants | Not started (M6) |
-| 8 | Spacemacs global leader and dispatch menu                                   | Not started (M6) |
-| 9 | Optional Spacemacs ~lsp~ integration using ~buck2 lsp~                      | Not started (M6) |
+| # | Criterion                                                                   | Status                           |
+|---+-----------------------------------------------------------------------------+----------------------------------|
+| 1 | Opening a BUCK file activates Starlark highlighting and Buck2 commands      | Done                             |
+| 2 | =C-c b b= builds =//<pkg>:= and shows output in =*buck2-build*=             | Done                             |
+| 3 | Target completion after =buck2 build =                                      | Done                             |
+| 4 | Failing build diagnostics are clickable and =next-error= navigates          | Done                             |
+| 5 | Concurrent =buck2 test= invocations get separate buffers                    | Done                             |
+| 6 | ERT suite passes and byte-compilation has zero warnings                     | Done                             |
+| 7 | Spacemacs local-leader menu, =which-key= labels, DWIM build/prompt variants | Implemented (live check pending) |
+| 8 | Spacemacs global leader and dispatch menu                                   | Implemented (live check pending) |
+| 9 | Optional Spacemacs ~lsp~ integration using ~buck2 lsp~                      | Implemented (live check pending) |
 
 * Verification
 
@@ -66,10 +69,16 @@ in [[file:requirements.org][requirements]], planned order is in
     target helper normalizes labels and ~buck2-targets~ displays parsed labels.
 - Cache tests cover cache hits, TTL expiry with refetch, forced refresh, and
   project-scoped cache keys.
+- The separate layer's Emacs Lisp files byte-compile cleanly against Spacemacs
+  core and ~lsp-mode~. Local/global keymaps, ~which-key~ label storage, prompt
+  wrappers, the dispatch command, and LSP client registration and language-id
+  mapping were checked with Spacemacs keybinding APIs and ~lsp-mode~.
 
 * Known gaps and limitations
 
-- The Spacemacs layer, dispatch menu, and LSP integration are not implemented.
+- M6 still needs a live Spacemacs session check: package installation through
+  Quelpa, the interactive ~which-key~ and ~transient~ menus, and the optional
+  LSP startup path have not yet been exercised in a full user session.
 - Target completion in build files is limited to list attributes for target
   labels (deps, exported_deps, data, resources, visibility,
   target_compatible_with, exec_compatible_with); it is not offered in .bzl or
@@ -86,4 +95,5 @@ in [[file:requirements.org][requirements]], planned order is in
 
 * Next work
 
-M6: Spacemacs layer, dispatch menu, and optional LSP integration.
+Verify M6 in a live Spacemacs session, then mark acceptance criteria 7-9 as
+fully verified.

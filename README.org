@@ -10,9 +10,10 @@ are required at runtime.
 
 * Status
 
-Core editing, command execution, diagnostic navigation, and target completion
-are implemented. The Spacemacs layer and optional LSP integration are planned.
-See [[file:docs/status.org][current status]],
+Core editing, command execution, diagnostic navigation, target completion,
+and the Spacemacs layer are implemented; optional LSP integration is available
+through the Spacemacs layer. See
+[[file:docs/status.org][current status]],
 [[file:docs/roadmap.org][roadmap]], and
 [[file:docs/requirements.org][requirements]].
 
@@ -29,6 +30,14 @@ From a checkout:
 =*.bzl=, =*.star=, Starlark shebangs, and Starlark mode lines, and enables
 ~buck2-mode~ in those buffers. ~just autoloads~ can generate
 ~buck2-mode-autoloads.el~ for local package use.
+
+* Spacemacs
+
+The Spacemacs layer lives in its own repository:
+[[https://github.com/Dietr1ch/spacemacs-layer-buck][spacemacs-layer-buck]].
+Clone or symlink it as =buck= in a Spacemacs layer search path and add =buck= to
+~dotspacemacs-configuration-layers~. Its README covers variables, the local and
+global key prefixes, the dispatch menu, and optional LSP integration.
 
 * Keybindings
 

@@ -11,9 +11,9 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
 * Scope
 - Core Emacs package: =buck2-mode.el=, =buck2-starlark-mode.el=,
   =buck2-commands.el=, and =buck2-targets.el=.
-- Spacemacs layer: thin integration in =spacemacs/buck-mode/=. It declares the
-  local package, sets defaults, installs leader keys/labels, and owns the
-  optional LSP wiring.
+- Spacemacs layer: thin integration in the separate =spacemacs-layer-buck=
+  repository, layer name =buck=. It declares the package, sets defaults,
+  installs leader keys/labels, and owns the optional LSP wiring.
 - No Windows/macOS support and no BXL authoring support.
 - Runtime requirements are Emacs 30.1+ and ~buck2~ on ~$PATH~. No separate
   Starlark language server is required: LSP uses the built-in ~buck2 lsp~.
@@ -162,28 +162,33 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 * LSP
 - LSP is optional and lives in the Spacemacs layer.
 - When the Spacemacs ~lsp~ layer is enabled, =config.el= registers ~buck2 lsp~
-  for ~buck2-starlark-mode~ and activates it, using ~buck2-executable~.
+  for ~buck2-starlark-mode~ and activates it, using ~buck2-executable~.  It
+  also maps ~buck2-starlark-mode~ to the ~starlark~ language id.
 - No ~lsp-mode~, ~eglot~, ~starpls~, or ~starlark-rust~ dependency is declared
   by the core package or the layer.
 - If the ~lsp~ layer is not enabled or ~buck2~ is missing, LSP setup is skipped
   without breaking the rest of the layer.
-- ~buck-mode-enable-lsp~ (default ~t~) controls this wiring.
+- ~buck-enable-lsp~ (default ~t~) controls this wiring.
 
 * Spacemacs layer
-- Directory: =spacemacs/buck-mode/= with =packages.el=, =config.el=, =funcs.el=,
-  =keybindings.el=, and =readme.org=.
-- =packages.el= declares ~buck2-mode~ with a local recipe and documents
-  MELPA/git alternatives.
-- =config.el= auto-enables ~buck2-mode~ for BUCK/Starlark files, wires
-  compilation/error integration, defines layer variables, and performs the
-  optional LSP setup.
-- =funcs.el= holds thin explicit-target wrappers and the ~transient~ dispatch
-  menu.
-- =keybindings.el= installs local-leader bindings (default =,=),
-  ~which-key~ labels, and the configurable global prefix (default ~SPC B~).
-- ~buck-mode-enable-local-keys~, ~buck-mode-enable-global-keys~,
-  ~buck-mode-global-prefix~, and ~buck-mode-enable-lsp~ are the layer
-  variables.
+- Repository: =spacemacs-layer-buck=, layer name =buck=, with =packages.el=,
+  =config.el=, =funcs.el=, =keybindings.el=, and =README.org=.
+- =packages.el= declares ~buck2-mode~ with a GitHub recipe for
+  ~Dietr1ch/buck-mode~ and includes only its =.el= files.  For development,
+  setting =BUCK_MODE_LOCAL_REPO= switches to a local Quelpa file recipe.
+- =config.el= defines the layer variables, adds ~buck2-mode~ to
+  ~buck2-starlark-mode-hook~, and performs the optional LSP setup.  Core
+  auto-mode associations and compilation/error integration remain in
+  ~buck2-mode~.
+- =funcs.el= holds thin explicit-target wrappers, the ~transient~ dispatch
+  menu (~buck2-dispatch~), and LSP helper functions.
+- =keybindings.el= installs local-leader bindings for ~buck2-starlark-mode~ via
+  ~spacemacs/set-leader-keys-for-major-mode~, ~which-key~ labels, and the
+  global prefix.  If ~buck-global-prefix~ starts with the Spacemacs leader, the
+  remainder is bound in ~spacemacs-default-map~; other prefixes fall back to a
+  global binding.
+- ~buck-enable-local-keys~, ~buck-enable-global-keys~, ~buck-global-prefix~,
+  and ~buck-enable-lsp~ are the layer variables.
 - The layer does not duplicate command, process, target, or completion logic.
 
 * Settled decisions
@@ -196,7 +201,9 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
    (~//cell//pkg:target~) is deferred.
 4. **Starlark mode provenance**: adapt ~bazel.el~ and preserve its license
    headers.
-5. **Spacemacs dispatch**: both leader keys and the ~transient~ dispatch menu.
+5. **Spacemacs distribution and dispatch**: a separate
+   =spacemacs-layer-buck= repository with layer name =buck=, plus both leader
+   keys and the ~transient~ dispatch menu.
 6. **LSP**: optional Spacemacs ~lsp~-layer integration using only ~buck2 lsp~;
    no separate Starlark language server is required.
 7. **Prefix-arg semantics**: as specified in R2; uppercase leader keys are the
