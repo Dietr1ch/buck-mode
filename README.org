@@ -1,0 +1,179 @@
+#+title: buck-mode: An emacs-mode for working with buck2
+
+This is a blank project.
+
+
+* Non-goals
+- Windows/Mac support
+- No BXL authoring support.
+
+* Goals
+Provide an Emacs package that gives first-class editing and command execution
+ for Buck2 build files (Starlark/BUCK) and targets. Deliverable is a loadable
+ Emacs package (=buck-mode.el= + supporting files) with no external dependencies
+ beyond Emacs 30.1+ and the ~buck2~, ~starlark-rust~, and ~starpls~ binaries on
+ ~$PATH~.
+
+Also provide a Spacemacs layer that wraps the package with short, discoverable
+leader-key shortcuts and a dispatch menu, so common build/test/run/query flows
+are quick by default while targets, extra buck2 flags, and run arguments remain
+easy to specify.
+
+
+* Deliverables
+1. =buck2-mode.el= — main entry point, autoloads, keymap, customization group.
+2. =buck2-starlark-mode.el= — Starlark major mode (may vendor/adapt ~bazel.el~ from ~bazelbuild/emacs-bazel-mode~, MIT/Apache-2.0 compatible — preserve license headers).
+3. =buck2-commands.el= — build/test/run/query command dispatch + compilation integration.
+4. =buck2-targets.el= — target discovery, completion-at-point, DWIM target resolution.
+5. =test/= — ERT tests covering target parsing, DWIM resolution, and completion candidates (mock ~buck2~ via ~executable-find~ override or a fake script).
+6. =README.org= — install, keybindings, customization variables.
+7. =buck2-mode-autoloads.el= (generated) — or a note in README on how to generate.
+8. =spacemacs/buck-mode/= — Spacemacs layer (~packages.el=, =config.el=, =funcs.el=, =keybindings.el=, =readme.org=) providing zero-config integration, leader-key bindings, ~which-key~ labels, and a dispatch menu.
+
+* Functional requirements
+
+** R1. Starlark editing
+- ~buck2-starlark-mode~ derives from ~prog-mode~.
+- Syntax highlighting for: keywords, strings (single/double/triple-quoted, raw), numbers, comments, function defs, ~load()~ statements, decorators, builtins (~rule~, ~attrs~, ~select~, ~glob~, ~native~, etc.).
+- Indentation: 4 spaces, correct handling of continuation lines inside =(...)=, =[...]=, ={...}= and after =\=.
+- Auto-detect: =*.buck=, =BUCK=, =TARGETS=, =*.bzl=, =*.star=, and files whose first line is ~#!...starlark~ or ~# -*- mode: starlark -*-~.
+- ~buck2-mode~ should be a minor mode or a derived mode that layers Buck2 commands on top of ~buck2-starlark-mode~ — **decision needed: pick one and justify in README** (recommendation: make ~buck2-mode~ a minor mode so it composes with ~buck2-starlark-mode~ for BUCK files and plain ~python-mode~ if a user prefers).
+
+** R2. Command dispatch
+Provide interactive commands, each bound in ~buck2-mode-map~:
+
+| Command              | Invocation                                             |
+|----------------------+--------------------------------------------------------|
+| ~buck2-build~        | ~buck2 build <targets>~                                |
+| ~buck2-test~         | ~buck2 test <targets>~                                 |
+| ~buck2-run~          | ~buck2 run <target> [-- args]~                         |
+| ~buck2-query~        | ~buck2 query <expr>~ (prompt for expr)                 |
+| ~buck2-targets~      | ~buck2 targets <dir>:~ (used internally by completion) |
+| ~buck2-clean~        | ~buck2 clean~                                          |
+| ~buck2-kill~         | ~buck2 kill~                                           |
+| ~buck2-last-command~ | re-run last buck2 invocation with same args            |
+
+- Each command supports a prefix arg to pass extra flags (e.g. ~C-u~ prompts for extra args appended to the invocation).
+- ~buck2-run~ prompts for program args after =--=.
+- All commands respect a customizable ~buck2-executable~ (default ~"buck2"~) and ~buck2-extra-args~ (list, default ~nil~).
+
+** R3. Output buffers
+- Each invocation runs in its own buffer via ~compilation-start~, with a derived mode ~buck2-compilation-mode~ (child of ~compilation-mode~).
+- Buffer names: ~*buck2-build*~, ~*buck2-test*~, ~*buck2-run*~, ~*buck2-query*~, ~*buck2-clean*~, ~*buck2-kill*~. Multiple concurrent invocations of the same kind get ~*buck2-test*<2>~, etc. (default ~compilation-start~ behavior is fine).
+- ~buck2-compilation-mode~ must:
+  - Parse ~buck2~ error output into clickable file:line:col links (match =error:=/=warning:= lines and =--> path:line:col= format from buck2 diagnostics).
+  - Enable ~next-error~/~previous-error~ navigation.
+  - Highlight =PASS=/=FAIL=/=SKIP= test result lines distinctly.
+- Running commands must not block Emacs.
+
+** R4. Target completion
+- ~completion-at-point-functions~ in ~buck2-mode~ provides candidates at point when the cursor is in a target position (after ~buck2 build ~, ~buck2 test ~, etc. — but also for ~deps = [ ... ]~ inside BUCK files).
+- Candidates come from ~buck2 targets <package>:~ (or ~buck2 uquery~ for cell-wide), cached per package with a TTL (~buck2-target-cache-ttl~, default 60s).
+- Candidate format: ~//path/to/pkg:target~ and ~:target~ shorthand when in the same package.
+- Completion must be async-safe: never block the UI on a slow ~buck2~ call; use ~make-process~ with a sentinel and refresh ~completion-at-point~ when results arrive, or fall back to a synchronous call with a short timeout (~buck2-command-timeout~, default 5s).
+
+** R5. DWIM target resolution
+- ~buck2-dwim-target~ function returns the best target for the current buffer:
+  1. If point is inside a ~name = "..."~ attribute of a rule, use ~//<pkg>:<that-name>~.
+  2. Otherwise, if buffer is a ~BUCK~ file, use ~//<pkg>:~ (Buck2's implicit rule-name = dir name).
+  3. Otherwise, walk up from ~buffer-file-name~ to the nearest ancestor containing a ~BUCK~ file and use ~//<that-pkg>:~.
+  4. If no ~BUCK~ file is found, signal a user-error with a clear message.
+- ~buck2-build~/~buck2-test~/~buck2-run~ with no prefix arg and no region: use DWIM target, **but only when ~buck2-dwim-enabled~ is non-nil (default t)**.
+- With a region active: parse target literals out of the region text and use those.
+- With prefix arg: prompt for targets using R4 completion.
+
+** R6. Customization
+Group ~buck2~:
+- ~buck2-executable~ (string, default ~"buck2"~)
+- ~buck2-extra-args~ (list of strings, default ~nil~)
+- ~buck2-dwim-enabled~ (bool, default ~t~)
+- ~buck2-target-cache-ttl~ (integer seconds, default 60)
+- ~buck2-command-timeout~ (integer seconds, default 5)
+- ~buck2-keymap-prefix~ (string, default ~"C-c b"~)
+
+** R7. Spacemacs layer
+Provide a Spacemacs layer at =spacemacs/buck-mode/= that wraps ~buck2-mode~ with
+Spacemacs-native configuration, discoverable keybindings, and a command dispatch
+menu. Keep the layer thin: command, process, target, and completion logic stays
+in the core package; the layer only declares the package, sets sensible
+defaults, and installs keys and labels.
+
+- Layer layout:
+  - =packages.el= — declares ~buck2-mode~ (local recipe pointing at the repo root; document alternative MELPA/git recipes) with no new third-party dependencies beyond Spacemacs itself.
+  - =config.el= — auto-enables ~buck2-mode~ for BUCK/Starlark files, wires compilation/error integration, and defines layer variables.
+  - =funcs.el= — thin interactive wrappers/helpers for explicit-target prompt variants and the dispatch menu.
+  - =keybindings.el= — local-leader and global-leader bindings plus ~which-key~ labels.
+  - =readme.org= — layer-specific install, configuration, and keybinding reference.
+- Activation: adding ~buck-mode~ to ~dotspacemacs-configuration-layers~ is sufficient; no manual ~require= or keymap edits. Must work in a stock Spacemacs on Emacs 30.1+.
+- Layer variables (set via ~(buck-mode :variables ...)~):
+  - ~buck-mode-enable-local-keys~ (bool, default ~t~) — install major-mode leader bindings in Buck2 buffers.
+  - ~buck-mode-enable-global-keys~ (bool, default ~t~) — install the global leader prefix below.
+  - ~buck-mode-global-prefix~ (string, default ~"SPC B"~) — global leader prefix for Buck2 commands from any buffer.
+- Major-mode leader bindings: use ~spacemacs/set-leader-keys-for-major-mode~ so they follow the user's major-mode/local leader (default =,=; ~SPC m~ also works). In ~buck2-mode~ and ~buck2-starlark-mode~ buffers:
+
+| Key   | Command                    | Behavior                                                                                       |
+|-------+----------------------------+------------------------------------------------------------------------------------------------|
+| ~, b~ | ~buck2-build~              | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.    |
+| ~, B~ | ~buck2-build~ (prompt)     | Always prompt for target(s) with R4 completion and extra buck2 flags.                          |
+| ~, t~ | ~buck2-test~               | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.     |
+| ~, T~ | ~buck2-test~ (prompt)      | Always prompt for target(s) with R4 completion and extra buck2 flags.                          |
+| ~, r~ | ~buck2-run~                | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                   |
+| ~, R~ | ~buck2-run~ (prompt)       | Always prompt for target, buck2 flags, and program args after =--=.                             |
+| ~, q~ | ~buck2-query~              | Prompt for query expression; ~C-u~ prompts for extra flags.                                    |
+| ~, d~ | ~buck2-targets~            | List targets in the current package; prefix/region can specify another package or pattern.     |
+| ~, c~ | ~buck2-clean~              | Run ~buck2 clean~.                                                                              |
+| ~, k~ | ~buck2-kill~               | Kill the buck2 daemon.                                                                          |
+| ~, l~ | ~buck2-last-command~       | Re-run the last buck2 invocation with the same args.                                            |
+| ~, ?~ | ~buck2-dispatch~           | Open the transient dispatch menu (built-in ~transient~, no new dependency).                    |
+
+- Global leader: the ~SPC B~ prefix mirrors the same command keys from any buffer (for example ~SPC B b~ build, ~SPC B t~ test, ~SPC B r~ run, ~SPC B q~ query, ~SPC B d~ targets, ~SPC B l~ last, ~SPC B ?~ dispatch). It is configurable via ~buck-mode-global-prefix~ and can be disabled with ~buck-mode-enable-global-keys~.
+- Discoverability:
+  - Every binding and prefix has a ~which-key~ label (command name plus a hint for =C-u=/prompt variants), so pressing =,= or ~SPC B~ presents a labeled menu.
+  - ~buck2-dispatch~ is a ~transient~ menu exposing build/test/run/query/targets/clean/kill/last with argument fields for targets, extra buck2 flags, and run program args. It reuses the same core commands and completion as the direct bindings.
+  - Direct lowercase keys are the fast DWIM path; uppercase keys and ~C-u~ are the explicit "specify targets/flags" path. Both reuse R4 completion and R5 DWIM semantics.
+- The layer must not duplicate command/process logic: wrappers call the core interactive commands, and all bindings respect ~buck2-executable~, ~buck2-extra-args~, ~buck2-dwim-enabled~, and the other core customization variables.
+- Document both key paths in =README.org=: plain Emacs ~buck2-keymap-prefix~ (~C-c b~) and Spacemacs =,= / ~SPC B~.
+
+* Technical constraints
+
+- Emacs 30.1+, lexical binding on, no third-party package requirements at runtime (ERT only for tests).
+- Core package must remain usable without Spacemacs; the Spacemacs layer must only rely on packages already shipped with Spacemacs or Emacs (for example built-in ~transient~ and ~which-key~).
+- Must not shell out through a shell string — use ~make-process~/~start-process~ with argument lists to avoid quoting bugs.
+- All ~buck2~ invocations must handle non-zero exit codes gracefully (show output, don't signal).
+- Lint-clean under ~package-lint~ and byte-compile without warnings.
+
+* Acceptance criteria
+
+1. Opening a ~BUCK~ file activates Starlark highlighting and Buck2 commands.
+2. ~C-c b b~ in a ~BUCK~ file with DWIM enabled runs ~buck2 build //<pkg>:~ and shows output in ~*buck2-build*~.
+3. Typing ~//~ after ~buck2 build ~ offers completion candidates from ~buck2 targets~.
+4. A failing build's error output is clickable and ~next-error~ jumps to the offending ~BUCK~ file/line.
+5. Two concurrent ~buck2 test~ invocations produce two separate output buffers without interleaving.
+6. ERT suite passes; ~byte-compile-file~ produces zero warnings.
+7. With the ~buck-mode~ Spacemacs layer active, opening a ~BUCK~ file exposes the =,= leader menu with ~which-key~ labels; ~, b~ builds the DWIM target and ~, B~ prompts for target(s) and extra flags.
+8. ~SPC B~ (or the configured ~buck-mode-global-prefix~) reaches the same commands from any buffer, and ~, ?~ opens a dispatch menu where build/test/run/query, targets, extra flags, and run args can be selected/specified; disabling either key group via layer variables removes those bindings cleanly.
+
+* Open questions to resolve before starting
+
+1. **Mode composition**: minor mode (~buck2-mode~ atop ~buck2-starlark-mode~) vs. single derived major mode? Recommendation: minor mode.
+2. **Completion backend**: use ~buck2 targets~ per-package (simple, fast) vs. ~buck2 uquery~ for whole cell (more complete, slower)? Recommendation: ~buck2 targets~ on demand + cache.
+3. **Target syntax for completion**: include cell-relative (~//cell//pkg:target~) or only ~//pkg:target~? Recommendation: ~//pkg:target~ first; cell-relative as a stretch.
+4. **Starlark mode provenance**: vendor ~bazel.el~ (license-compatible) vs. write from scratch? Recommendation: vendor + adapt, preserve license.
+5. **Spacemacs dispatch**: leader keys only vs. leader keys plus a transient dispatch menu? Recommendation: both — leader keys for fast DWIM use, ~transient~ menu for discoverability and specifying targets/flags/run args.
+
+* Suggested milestones
+
+- **M1 (day 1)**: Starlark mode vendored, ~buck2-mode~ minor mode, keymap, ~buck2-build~ with independent compilation buffer. Acceptance 1, 2, 5.
+- **M2 (day 2)**: ~buck2-compilation-mode~ error parsing + ~next-error~. Acceptance 4.
+- **M3 (day 3)**: target completion (R4). Acceptance 3.
+- **M4 (day 4)**: DWIM resolution (R5), region parsing, prefix-arg prompts. Acceptance 2 (full).
+- **M5 (day 5)**: ERT tests, README, package-lint clean. Acceptance 6.
+- **M6 (day 6)**: Spacemacs layer: package/config/keybindings, ~which-key~ labels, transient dispatch menu, layer readme. Acceptance 7, 8.
+
+* Hand-off notes for the agent
+
+- Start by resolving the open questions; state choices in a ~DESIGN.md~.
+- The ~bazel.el~ reference is at ~bazelbuild/emacs-bazel-mode~; the command dispatch and target completion patterns there are directly adaptable.
+- Use ~buck2 --help~ output as the source of truth for flags; don't hardcode flag lists.
+- For diagnostic parsing, sample real ~buck2 build~ error output before writing regexes; the =--> path:line:col= format is the key target.
+- Keep the Spacemacs layer thin: all command/target/process logic lives in the core package; the layer only declares ~buck2-mode~, sets defaults, installs leader keys, and defines the dispatch menu. Verify bindings with ~which-key-show-top-level~ / ~describe-key~ in a real Spacemacs run.
