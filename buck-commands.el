@@ -150,11 +150,11 @@ list after the executable.  Return the output buffer."
   "Prompt for one or more Buck2 targets with package completion.
 KIND is `build', `test', or `run'; test prompts offer test targets.  The
 candidate list is package-wide rather than focused on the rule at point.
-Build and test prompts include and default to the package target.  Separate
-multiple targets with commas or whitespace."
+Build and test prompts include and default to the package target; run prompts
+default to the sole binary target when there is one.  Separate multiple
+targets with commas or whitespace."
   (let* ((crm-separator buck--target-separator)
          (package-prefix (buck--buffer-package-target))
-         (default (and (memq kind '(build test)) package-prefix))
          (candidates
           (let ((candidates (when package-prefix
                               (condition-case nil
@@ -167,6 +167,18 @@ multiple targets with commas or whitespace."
                                     (equal candidate package-prefix))
                                   candidates))
               candidates)))
+         (default
+          (cond
+           ((memq kind '(build test)) package-prefix)
+           ((eq kind 'run)
+            (let ((targets
+                   (and package-prefix
+                        (seq-filter
+                         (lambda (candidate)
+                           (string-prefix-p package-prefix candidate))
+                         candidates))))
+              (when (= (length targets) 1)
+                (car targets))))))
          (prompt (if default
                      (format "Target(s) (default %s): " default)
                    "Target(s): "))
@@ -260,15 +272,16 @@ in the package."
 ;;;###autoload
 (defun buck-run (&optional prefix)
   "Run a Buck2 target in a *buck-run* buffer.
-With PREFIX, prompt for a package target and extra Buck2 flags.  Always
-prompt for program arguments, which are passed after `--'.  Without PREFIX,
-use the active region or DWIM; in a BUCK file with no rule at point, DWIM
-uses the package's sole binary target or prompts for a target."
+With PREFIX, prompt for a target, extra Buck2 flags, and program arguments,
+which are passed after `--'.  Without PREFIX, use the active region or DWIM;
+in a BUCK file with no rule at point, DWIM uses the package's sole binary
+target or prompts for a target."
   (interactive "P")
   (let* ((target (buck--single-target prefix 'run))
          (extra (buck--maybe-read-extra-args prefix))
-         (program-args (buck--parse-args
-                        (read-string "Program arguments after --: ")))
+         (program-args (when prefix
+                         (buck--parse-args
+                          (read-string "Program arguments after --: "))))
          (args (append (buck--command-args "run" extra (list target))
                        (when program-args
                          (cons "--" program-args)))))

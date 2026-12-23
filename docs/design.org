@@ -72,7 +72,8 @@ customization variables through =defvar= declarations to avoid a require cycle.
 
 * Command and prefix semantics
 - ~C-u~ on ~buck-build~, ~buck-test~, and ~buck-run~ prompts for targets and
-  then extra Buck2 flags.
+  then extra Buck2 flags; ~buck-run~ also prompts for program arguments after
+  =--=.
 - ~C-u~ on ~buck-query~, ~buck-clean~, and ~buck-kill~ prompts for extra
   flags (query always prompts for its expression).
 - ~buck-targets~ uses prefix/region to choose a package or pattern.
@@ -80,7 +81,9 @@ customization variables through =defvar= declarations to avoid a require cycle.
   separated by commas or whitespace, while run expects one target.
 - Without a prefix arg, DWIM/region behavior from R5 applies.
 - Uppercase Spacemacs bindings are the explicit target-prompt path; they reuse
-  the same core commands.
+  the same core commands. The run prompt variant also prompts for program
+  arguments; lowercase ~buck-run~ prompts for program arguments only with a
+  prefix argument.
 - Extra flags are entered as shell-like text but are parsed into an argument
   list before execution; no user text is interpolated into a shell command.
 
@@ -162,11 +165,12 @@ from the invoking buffer too.
   They start a fetch if needed and wait up to ~buck-command-timeout~ seconds,
   falling back to stale cached data. Build prompts offer every target in the
   package; test prompts filter to targets whose rule kind names a test rule,
-  and run prompts filter to binary rule kinds. Build and test prompts
-  also offer the package target itself, which selects all targets in the
-  package, and default to it even when target discovery fails. Explicit prompt
-  variants and prefix prompts do not default to the rule at point. Commas and
-  whitespace separate multiple targets.
+  and run prompts filter to binary rule kinds and default to the sole binary
+  target when there is one. Build and test prompts also offer the package
+  target itself, which selects all targets in the package, and default to it
+  even when target discovery fails. Explicit prompt variants and prefix prompts
+  do not default to the rule at point. Commas and whitespace separate multiple
+  targets.
 - Interactive ~buck-targets~ lists targets for the current package by default;
   prefix/region selects another package or pattern. It reuses the private
   helper, requests a fresh fetch, and stores enough state for

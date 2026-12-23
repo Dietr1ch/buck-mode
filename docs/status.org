@@ -83,8 +83,10 @@ in [[file:requirements.org][requirements]], planned order is in
 - Target-prompt tests cover package-wide candidate lists, package-target
   inclusion and defaults including when discovery fails, test-target filtering
   from Buck2 rule types, run binary-target filtering with single-binary
-  auto-selection and multi-target prompting, and command wiring for build and
-  test prefix prompts.
+  auto-selection, prompt default, and multi-target prompting, and command
+  wiring for build and test prefix prompts.
+- Run tests cover program-argument prompting only with a prefix argument; the
+  run prompt variant always prompts for program arguments.
 - Version and prompt-control tests cover the source header, installed package
   metadata, library path, and fallback reporting from ~buck-mode-version~, and
   the fact that a prefix argument prompts for extra flags only when prompt

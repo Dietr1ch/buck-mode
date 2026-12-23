@@ -62,19 +62,21 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 | ~buck-last-command~ | re-run last buck2 invocation with same args             |
 
 - Prefix arg (~C-u~) semantics: ~buck-build~, ~buck-test~, and ~buck-run~
-  prompt for targets and then for extra buck2 flags; ~buck-query~,
-  ~buck-clean~, and ~buck-kill~ prompt for extra flags. ~buck-targets~ uses
-  its prefix arg and region to specify a package or pattern. Without a prefix
-  arg, the DWIM/region rules in R5 apply. Target prompts list package targets
-  rather than the rule at point: build prompts list all package targets, test
-  prompts list test targets, and run prompts list binary targets. Build and
-  test prompts include the package target itself, which selects all targets in
-  the package, and default to it even if target discovery fails; run prompts
-  omit it.
+  prompt for targets and then for extra buck2 flags (and ~buck-run~ prompts
+  for program arguments after =--=); ~buck-query~, ~buck-clean~, and
+  ~buck-kill~ prompt for extra flags. ~buck-targets~ uses its prefix arg and
+  region to specify a package or pattern. Without a prefix arg, the DWIM/region
+  rules in R5 apply. Target prompts list package targets rather than the rule
+  at point: build prompts list all package targets, test prompts list test
+  targets, and run prompts list binary targets and default to the sole binary
+  target when there is one. Build and test prompts include the package target
+  itself, which selects all targets in the package, and default to it even if
+  target discovery fails; run prompts omit it.
 - Off-target build/test DWIM uses the package target directly (R5). Other
   target prompts do not ask for extra flags; extra flags are requested only
   with a prefix argument.
-- ~buck-run~ prompts for program args after =--=.
+- ~buck-run~ prompts for program args after =--= when given a prefix argument;
+  its prompt variant always does.
 - All commands respect a customizable ~buck-executable~ (default ~"buck2"~)
   and ~buck-extra-args~ (list, default ~nil~).
 - Generated target labels must identify the containing Buck2 cell when the
@@ -215,7 +217,7 @@ installs keys and labels.
 | ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s), including the package target, with R4 completion; extra flags only with a prefix argument. |
 | ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                      |
 | ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s) and the package target with R4 completion; extra flags only with a prefix argument.            |
-| ~, r~ | ~buck-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                                                    |
+| ~, r~ | ~buck-run~            | Run DWIM target; ~C-u~ prompts for targets, flags, and program args after =--=; region as above.                                |
 | ~, R~ | ~buck-run~ (prompt)   | Always prompt for a binary target and program args; extra flags only with a prefix argument.                                    |
 | ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                                                     |
 | ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.                                      |
@@ -229,7 +231,9 @@ target or query prompt, but ask for extra Buck2 flags only when the user
 supplies a prefix argument. Target prompt variants list package targets rather
 than the rule at point: build prompts list all package targets, test prompts
 list test targets, and run prompts list binary targets. Build and test prompt
-variants include and default to the package target.
+variants include and default to the package target. Run prompt variants always
+prompt for program arguments; lowercase ~buck-run~ prompts for program
+arguments only with a prefix argument.
 
 - Global leader: the ~SPC B~ prefix mirrors the same command keys from any
   buffer (for example ~SPC B b~ build, ~SPC B t~ test, ~SPC B r~ run,

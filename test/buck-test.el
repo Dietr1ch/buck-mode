@@ -766,6 +766,27 @@ PACKAGE defaults to `root//foo'."
             (cl-letf (((symbol-function 'completing-read-multiple)
                        (lambda (prompt table &rest _)
                          (should (equal prompt
+                                        "Target(s) (default //foo:baz): "))
+                         (should (equal table
+                                        '("//foo:baz" ":baz")))
+                         (list "//foo:baz"))))
+              (should (equal (buck--read-targets 'run) '("//foo:baz"))))
+            (cl-letf (((symbol-function 'buck--read-targets)
+                       (lambda (&rest _)
+                         (error "Target prompt should be skipped")))
+                      ((symbol-function 'read-string)
+                       (lambda (&rest _)
+                         (error "Program args should not be prompted")))
+                      ((symbol-function 'buck--read-extra-args)
+                       (lambda ()
+                         (error "Extra flags should not be prompted")))
+                      ((symbol-function 'buck--run)
+                       (lambda (kind args) (list kind args))))
+              (should (equal (buck-run)
+                             '("run" ("run" "//foo:baz")))))
+            (cl-letf (((symbol-function 'completing-read-multiple)
+                       (lambda (prompt table &rest _)
+                         (should (equal prompt
                                         "Target(s) (default //foo:): "))
                          (should (equal table
                                         '("//foo:" "//foo:bar" ":bar")))
@@ -845,23 +866,15 @@ PACKAGE defaults to `root//foo'."
             (goto-char (point-min))
             (search-forward "hello")
             (cl-letf (((symbol-function 'read-string)
-                       (lambda (prompt &rest _)
-                         (if (string-match-p "Program arguments" prompt)
-                             "arg1 \"arg two\""
-                           ""))))
+                       (lambda (&rest _)
+                         (error "Program args should not be prompted"))))
               (let ((out (buck-run)))
                 (buck-test--wait-for-process out)
                 (with-current-buffer out
                   (should (string-match-p
                            (regexp-quote "<run>") (buffer-string)))
                   (should (string-match-p
-                           (regexp-quote "<//foo:hello>") (buffer-string)))
-                  (should (string-match-p
-                           (regexp-quote "<-->") (buffer-string)))
-                  (should (string-match-p
-                           (regexp-quote "<arg1>") (buffer-string)))
-                  (should (string-match-p
-                           (regexp-quote "<arg two>") (buffer-string)))))))
+                           (regexp-quote "<//foo:hello>") (buffer-string)))))))
         (buck-test--kill-buck-buffers)))))
 
 (ert-deftest buck-test-prefix-prompts ()

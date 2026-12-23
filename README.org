@@ -57,22 +57,24 @@ global key prefixes, the dispatch menu, and optional LSP integration.
 
 Commands are bound under ~C-c b~ by default:
 
-| Key       | Command             | Summary                                                |
-|-----------+---------------------+--------------------------------------------------------|
-| ~C-c b b~ | ~buck-build~        | Build the DWIM or region target(s)                     |
-| ~C-c b t~ | ~buck-test~         | Test the DWIM or region target(s)                      |
-| ~C-c b r~ | ~buck-run~          | Run a target; prompts for program arguments after =--= |
-| ~C-c b q~ | ~buck-query~        | Prompt for and run a query expression                  |
-| ~C-c b d~ | ~buck-targets~      | List targets for the current package                   |
-| ~C-c b c~ | ~buck-clean~        | Run ~buck2 clean~                                      |
-| ~C-c b k~ | ~buck-kill~         | Kill the Buck2 daemon                                  |
-| ~C-c b l~ | ~buck-last-command~ | Re-run the last invocation with the same arguments     |
+| Key       | Command             | Summary                                                 |
+|-----------+---------------------+---------------------------------------------------------|
+| ~C-c b b~ | ~buck-build~        | Build the DWIM or region target(s)                      |
+| ~C-c b t~ | ~buck-test~         | Test the DWIM or region target(s)                       |
+| ~C-c b r~ | ~buck-run~          | Run a target; ~C-u~ prompts for program args after =--= |
+| ~C-c b q~ | ~buck-query~        | Prompt for and run a query expression                   |
+| ~C-c b d~ | ~buck-targets~      | List targets for the current package                    |
+| ~C-c b c~ | ~buck-clean~        | Run ~buck2 clean~                                       |
+| ~C-c b k~ | ~buck-kill~         | Kill the Buck2 daemon                                   |
+| ~C-c b l~ | ~buck-last-command~ | Re-run the last invocation with the same arguments      |
 
 With ~C-u~, build, test, and run prompt for targets and then extra Buck2
-flags; query, clean, and kill prompt for extra flags. Target prompts always
+flags; run also prompts for program arguments after =--=. Query, clean, and
+kill prompt for extra flags. Target prompts always
 list package targets rather than only the rule at point: build prompts list all
 package targets, test prompts list test targets, and run prompts list binary
-targets. The package target itself (for example
+targets and default to the sole binary target when there is one. The package
+target itself (for example
 ~src//demos/greeter:~) is offered and selects all targets in the package;
 build and test prompts use it as the default, even when target discovery
 fails; run prompts omit it. Prompts do not default to the rule at point.
@@ -81,7 +83,8 @@ run expects one. Without ~C-u~, build, test, and run use the active region or
 DWIM. In a BUCK file with no rule at point, build and test use the package
 target directly, without prompting: build builds every target, and test runs
 every test in the package. Run uses the package's sole binary target, or
-prompts for a binary target. In BUCK files,
+prompts for a binary target; program arguments are prompted only with ~C-u~ (the
+explicit run prompt variant always prompts for them). In BUCK files,
 ~completion-at-point~ offers target labels inside target-label lists such as
 ~deps = [...]~. In multi-cell Buck2 repositories, targets use the containing
 cell prefix (for example ~src//package:target~), while root-cell packages keep
