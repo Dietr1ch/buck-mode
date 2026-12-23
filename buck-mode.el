@@ -6,7 +6,7 @@
 ;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.2.1
+;; Version: 0.2.2
 
 ;;; Commentary:
 
@@ -61,32 +61,56 @@ are available."
   :type 'integer
   :group 'buck)
 
-(defun buck--library-version ()
-  "Return the version recorded for the loaded buck-mode library."
-  (or (and (fboundp 'package-get-version)
-           (let ((buffer-file-name nil))
-             (ignore-errors (package-get-version))))
-      (when-let* ((file (locate-library "buck-mode.el")))
-        (with-temp-buffer
-          (insert-file-contents file)
-          (goto-char (point-min))
-          (save-match-data
-            (when (re-search-forward
-                   "^;;+[ \t]*Version:[ \t]*\\([^ \t\n]+\\)" nil t)
-              (match-string 1)))))))
+(defun buck--source-file ()
+  "Return the buck-mode source file, or nil if unavailable."
+  (let* ((loaded (or (symbol-file 'buck-mode-version 'defun)
+                     (locate-library "buck-mode")))
+         (source (cond
+                  ((and loaded (string-match-p "\\.el\\'" loaded))
+                   loaded)
+                  ((and loaded (string-match-p "\\.elc\\'" loaded))
+                   (let ((candidate (concat (substring loaded 0 -4) ".el")))
+                     (and (file-exists-p candidate) candidate))))))
+    (or (and source (file-exists-p source) source)
+        (locate-library "buck-mode.el"))))
+
+(defun buck--source-version ()
+  "Return the Version header of the loaded buck-mode source, or nil."
+  (when-let* ((file (buck--source-file)))
+    (with-temp-buffer
+      (insert-file-contents file)
+      (goto-char (point-min))
+      (save-match-data
+        (when (re-search-forward
+               "^;;+[ \t]*Version:[ \t]*\\([^ \t\n]+\\)" nil t)
+          (match-string 1))))))
+
+(defun buck--package-version ()
+  "Return the installed package version from package metadata, or nil."
+  (and (fboundp 'package-get-version)
+       (let ((buffer-file-name nil))
+         (ignore-errors (package-get-version)))))
 
 ;;;###autoload
 (defun buck-mode-version (&optional message)
   "Return the version of `buck-mode'.
 Interactively, or when MESSAGE is non-nil, display the version and the
-library file that provides it."
+library file that provides it.  The source Version header is authoritative;
+the installed package version is included when it differs."
   (interactive)
-  (let* ((version (buck--library-version))
+  (let* ((source-version (buck--source-version))
+         (package-version (buck--package-version))
+         (version (or source-version package-version))
          (library (or (symbol-file 'buck-mode-version 'defun)
                       (locate-library "buck-mode"))))
     (when (or message (called-interactively-p 'interactive))
-      (message "buck-mode %s%s"
+      (message "buck-mode %s%s%s"
                (or version "version unknown")
+               (if (and source-version package-version
+                        (not (equal source-version package-version)))
+                   (format " (installed package version %s)"
+                           package-version)
+                 "")
                (if library (format " (%s)" library) "")))
     version))
 

@@ -205,16 +205,41 @@ PACKAGE defaults to `root//foo'."
 
 (ert-deftest buck-test-version ()
   (should (commandp 'buck-mode-version))
-  (let ((version (buck-mode-version)))
-    (should (stringp version))
-    (should (string-match-p "\\`[0-9]+\\.[0-9]+" version)))
+  (let ((source-version (buck--source-version)))
+    (should (stringp source-version))
+    (should (string-match-p "\\`[0-9]+\\.[0-9]+" source-version))
+    (should (equal (buck-mode-version) source-version))
+    (let (message-text)
+      (cl-letf (((symbol-function 'message)
+                 (lambda (format-string &rest args)
+                   (setq message-text
+                         (apply #'format format-string args)))))
+        (buck-mode-version t)
+        (should (string-match-p "\\`buck-mode " message-text))
+        (should (string-match-p
+                 (regexp-quote source-version) message-text))
+        (should (string-match-p "buck-mode\\.el" message-text))))
+    (let (message-text)
+      (cl-letf (((symbol-function 'buck--package-version)
+                 (lambda () "20261223.194034"))
+                ((symbol-function 'message)
+                 (lambda (format-string &rest args)
+                   (setq message-text
+                         (apply #'format format-string args)))))
+        (should (equal (buck-mode-version t) source-version))
+        (should (string-match-p
+                 "installed package version 20261223\\.194034"
+                 message-text)))))
   (let (message-text)
-    (cl-letf (((symbol-function 'message)
+    (cl-letf (((symbol-function 'buck--source-version) (lambda () nil))
+              ((symbol-function 'buck--package-version)
+               (lambda () "20261223.194034"))
+              ((symbol-function 'message)
                (lambda (format-string &rest args)
                  (setq message-text (apply #'format format-string args)))))
-      (buck-mode-version t)
-      (should (string-match-p "\\`buck-mode " message-text))
-      (should (string-match-p "buck-mode\\.el" message-text)))))
+      (should (equal (buck-mode-version t) "20261223.194034"))
+      (should (string-match-p "\\`buck-mode 20261223\\.194034"
+                              message-text)))))
 
 (ert-deftest buck-test-indentation ()
   (with-temp-buffer

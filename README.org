@@ -40,9 +40,10 @@ package before installing ~buck-mode~.
 
 * Diagnostics
 
-~M-x buck-mode-version~ reports the loaded package version and the library file
-that provides it. This is useful when checking whether a package-manager
-update has taken effect.
+~M-x buck-mode-version~ reports the source ~Version~ header, the installed
+package version when it differs (Quelpa/MELPA snapshots use date-based
+versions), and the library file that provides it. This is useful when checking
+whether a package-manager update has taken effect.
 
 * Spacemacs
 

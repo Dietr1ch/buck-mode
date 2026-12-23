@@ -30,16 +30,16 @@ in [[file:requirements.org][requirements]], planned order is in
 
 * Requirement status
 
-| Requirement           | Status                           | Notes                                                                                                                                                                                                    |
-|-----------------------+----------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| R1 Starlark editing   | Done                             | Highlighting, indentation, and auto-detection are implemented; ~buck-mode~ is enabled automatically in Starlark buffers.                                                                                 |
-| R2 Command dispatch   | Done                             | All eight commands are bound. =C-u=, region, program-argument, last-command, and target prompt completion behavior are implemented.                                                                      |
-| R3 Output buffers     | Done                             | Asynchronous =make-process= runner, unique buffers, Buck2 location parsing, =next-error= navigation, and test result highlighting.                                                                       |
-| R4 Target completion  | Done                             | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, project/package cache with TTL, and target prompt completion are implemented.                                               |
-| R5 DWIM resolution    | Done                             | Rule-name, package, and ancestor resolution, off-target package target selection, and region parsing are implemented; prefix prompts use R4 completion.                                                  |
-| R6 Customization      | Done                             | All variables exist and are used; ~buck-target-cache-ttl~ governs cache freshness and ~buck-command-timeout~ bounds synchronous prompt fetches; ~buck-mode-version~ reports the loaded version and file. |
-| R7 Spacemacs layer    | Implemented (live check pending) | Separate =spacemacs-layer-buck= repository with layer name =buck=, package recipe, local/global leader keys, =which-key= labels, dispatch menu, and optional LSP wiring.                                 |
-| Technical constraints | Met                              | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean.                                          |
+| Requirement           | Status                           | Notes                                                                                                                                                                                                                                             |
+|-----------------------+----------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| R1 Starlark editing   | Done                             | Highlighting, indentation, and auto-detection are implemented; ~buck-mode~ is enabled automatically in Starlark buffers.                                                                                                                          |
+| R2 Command dispatch   | Done                             | All eight commands are bound. =C-u=, region, program-argument, last-command, and target prompt completion behavior are implemented.                                                                                                               |
+| R3 Output buffers     | Done                             | Asynchronous =make-process= runner, unique buffers, Buck2 location parsing, =next-error= navigation, and test result highlighting.                                                                                                                |
+| R4 Target completion  | Done                             | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, project/package cache with TTL, and target prompt completion are implemented.                                                                                        |
+| R5 DWIM resolution    | Done                             | Rule-name, package, and ancestor resolution, off-target package target selection, and region parsing are implemented; prefix prompts use R4 completion.                                                                                           |
+| R6 Customization      | Done                             | All variables exist and are used; ~buck-target-cache-ttl~ governs cache freshness and ~buck-command-timeout~ bounds synchronous prompt fetches; ~buck-mode-version~ reports the source version, package-manager version when different, and file. |
+| R7 Spacemacs layer    | Implemented (live check pending) | Separate =spacemacs-layer-buck= repository with layer name =buck=, package recipe, local/global leader keys, =which-key= labels, dispatch menu, and optional LSP wiring.                                                                          |
+| Technical constraints | Met                              | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean.                                                                                   |
 
 * Acceptance criteria
 
@@ -82,9 +82,10 @@ in [[file:requirements.org][requirements]], planned order is in
 - Target-prompt tests cover package-wide candidate lists, the absence of an
   at-point default, test-target filtering from Buck2 rule types, and command
   wiring for build and test prefix prompts.
-- Version and prompt-control tests cover the loaded package version and library
-  path reported by ~buck-mode-version~, and the fact that a prefix argument prompts
-  for extra flags only when prompt control is enabled.
+- Version and prompt-control tests cover the source header, installed package
+  metadata, library path, and fallback reporting from ~buck-mode-version~, and
+  the fact that a prefix argument prompts for extra flags only when prompt
+  control is enabled.
 - The separate layer's Emacs Lisp files byte-compile cleanly against Spacemacs
   core and ~lsp-mode~. Local/global keymaps, ~which-key~ label storage, prompt
   wrappers, the dispatch command, and LSP client registration and language-id

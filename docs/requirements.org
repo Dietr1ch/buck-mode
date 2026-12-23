@@ -154,8 +154,9 @@ Group ~buck~:
 - ~buck-target-cache-ttl~ (integer seconds, default 60)
 - ~buck-command-timeout~ (integer seconds, default 5)
 - ~buck-keymap-prefix~ (string, default ~"C-c b"~)
-- ~buck-mode-version~ (command) reports the loaded package version and the library
-  file that provides it.
+- ~buck-mode-version~ (command) reports the source ~Version~ header, the
+  installed package version when it differs, and the library file that
+  provides it.
 
 ** R7. Spacemacs layer
 Provide a Spacemacs layer in the separate =spacemacs-layer-buck= repository,
