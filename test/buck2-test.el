@@ -248,6 +248,140 @@
                          (regexp-quote "<//foo:>") (buffer-string))))))
         (buck2-test--kill-buck2-buffers)))))
 
+(ert-deftest buck2-test-run-command ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (let* ((fake (buck2-test--fake-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (buck2-dwim-enabled t)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (prompt &rest _)
+                         (if (string-match-p "Program arguments" prompt)
+                             "arg1 \"arg two\""
+                           ""))))
+              (let ((out (buck2-run)))
+                (buck2-test--wait-for-process out)
+                (with-current-buffer out
+                  (should (string-match-p
+                           (regexp-quote "<run>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<//foo:>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<-->") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<arg1>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<arg two>") (buffer-string)))))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-prefix-prompts ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (let* ((fake (buck2-test--fake-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (buck2-dwim-enabled t)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (prompt &rest _)
+                         (cond
+                          ((string-match-p "Target(s)" prompt)
+                           "//foo:hello")
+                          ((string-match-p "Extra Buck2 flags" prompt)
+                           "--keep-going")
+                          ((string-match-p "Program arguments" prompt)
+                           "arg")
+                          (t "")))))
+              (let ((out (buck2-run 4)))
+                (buck2-test--wait-for-process out)
+                (with-current-buffer out
+                  (should (string-match-p
+                           (regexp-quote "<run>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<--keep-going>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<//foo:hello>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<-->") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<arg>") (buffer-string)))))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-query-command ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (let* ((fake (buck2-test--fake-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (prompt &rest _)
+                         (if (string-match-p "query expression" prompt)
+                             "deps(//foo:hello)"
+                           ""))))
+              (let ((out (buck2-query)))
+                (buck2-test--wait-for-process out)
+                (with-current-buffer out
+                  (should (string-match-p
+                           (regexp-quote "<query>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<deps(//foo:hello)>")
+                           (buffer-string))))))
+            (cl-letf (((symbol-function 'read-string)
+                       (lambda (&rest _) "")))
+              (should-error (buck2-query) :type 'user-error)))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-last-command ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (let* ((fake (buck2-test--fake-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args '("--config" "a=b"))
+           (buck2-dwim-enabled t)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (let* ((first (buck2-build))
+                   (second (progn
+                             (buck2-test--wait-for-process first)
+                             (buck2-last-command))))
+              (buck2-test--wait-for-process second)
+              (should (equal (buffer-name first) "*buck2-build*"))
+              (should (equal (buffer-name second) "*buck2-build*<2>"))
+              (dolist (out (list first second))
+                (with-current-buffer out
+                  (should (string-match-p
+                           (regexp-quote "<--config>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<a=b>") (buffer-string)))
+                  (should (string-match-p
+                           (regexp-quote "<//foo:>") (buffer-string)))))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-keymap-prefix ()
+  (let ((old buck2-keymap-prefix))
+    (unwind-protect
+        (progn
+          (customize-set-variable 'buck2-keymap-prefix "C-c x")
+          (with-temp-buffer
+            (buck2-mode 1)
+            (should (eq (key-binding (kbd "C-c x b")) 'buck2-build))
+            (should-not (eq (key-binding (kbd "C-c b b")) 'buck2-build))))
+      (customize-set-variable 'buck2-keymap-prefix old))))
+
 (provide 'buck2-test)
 
 ;;; buck2-test.el ends here
