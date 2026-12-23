@@ -1,0 +1,11 @@
+# -*- mode: gitignore; -*-
+
+# Unix
+.*
+
+
+# Git
+!.gitignore
+
+# Project
+!.envrc
