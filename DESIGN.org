@@ -55,9 +55,18 @@ choices needed to start coding.
 
 - Owns target discovery, the per-package cache, the private async fetch helper,
   completion-at-point candidates, and DWIM target resolution.
-- The public ~buck2-targets~ command is a thin interactive listing wrapper; the
-  private helper performs the ~buck2~ invocation, parsing, caching, and async
-  process handling.
+- The private helper performs the ~buck2~ invocation, parsing, caching, and
+  async process handling for completion.  The public ~buck2-targets~ command
+  lives in =buck2-commands.el= and runs ~buck2 targets~ in a compilation
+  buffer.
+
+* Loading order
+
+=buck2-mode.el= is the entry point.  It requires =buck2-starlark-mode=,
+defines customization, keymaps, and the minor mode, then loads
+=buck2-commands=; =buck2-commands= requires =buck2-targets=.  The command
+module refers to the customization variables through =defvar= declarations to
+avoid a require cycle.
 
 * Command and prefix semantics
 
@@ -90,10 +99,10 @@ argument lists. Therefore:
   status is shown in the mode line rather than signalled as an Elisp error.
 - Processes run asynchronously; the UI must remain responsive.
 
-The command runner should resolve the Buck2 project root (for example with
-~buck2 root~, cached per directory) and set the output buffer's
-~default-directory~/compilation directory there so relative diagnostic paths
-resolve correctly.
+The runner starts processes in the invoking buffer's directory so
+package-relative target shorthands keep their meaning.  Diagnostic-path
+resolution against the Buck2 project root is handled with the error-parsing
+work in M2.
 
 * Compilation mode and diagnostics
 

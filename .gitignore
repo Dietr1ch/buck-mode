@@ -9,3 +9,8 @@
 
 # Project
 !.envrc
+
+# Emacs
+*.elc
+#*#
+*~

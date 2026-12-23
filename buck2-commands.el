@@ -1,0 +1,224 @@
+;;; buck2-commands.el --- Buck2 command dispatch and output buffers -*- lexical-binding: t; -*-
+
+;;; Commentary:
+
+;; Interactive Buck2 commands, asynchronous process execution, and the
+;; compilation mode used for Buck2 output.  Processes are started with
+;; `make-process' and explicit argument lists; no command string is passed
+;; through a shell.
+
+;;; Code:
+
+(require 'buck2-targets)
+(require 'compile)
+(require 'seq)
+(require 'subr-x)
+
+(defvar buck2-executable)
+(defvar buck2-extra-args)
+(defvar buck2-dwim-enabled)
+
+(defvar-local buck2--process nil
+  "The Buck2 process associated with the current output buffer.")
+
+(defvar buck2--last-command nil
+  "The last interactive Buck2 invocation as (KIND . ARGS).")
+
+;;;###autoload
+(define-derived-mode buck2-compilation-mode compilation-mode "Buck2"
+  "Major mode for Buck2 output buffers.")
+
+(defun buck2--resolve-executable ()
+  "Return the absolute path to the configured Buck2 executable."
+  (let ((executable (executable-find buck2-executable)))
+    (unless executable
+      (user-error "Cannot find Buck2 executable %S" buck2-executable))
+    executable))
+
+(defun buck2--run (kind args)
+  "Run the Buck2 executable with ARGS in a new output buffer.
+KIND names the output buffer as *buck2-KIND*.  ARGS is the complete argument
+list after the executable.  Return the output buffer."
+  (let* ((executable (buck2--resolve-executable))
+         (command (cons executable args))
+         (directory default-directory)
+         (buffer (generate-new-buffer (format "*buck2-%s*" kind))))
+    (with-current-buffer buffer
+      (buck2-compilation-mode)
+      (setq default-directory directory)
+      (setq compilation--start-time (float-time))
+      (let ((inhibit-read-only t))
+        (insert (format "$ %s\n" (string-join command " "))))
+      (let ((process (make-process
+                      :name (format "buck2-%s" kind)
+                      :buffer buffer
+                      :command command
+                      :connection-type 'pipe
+                      :coding 'utf-8-unix
+                      :noquery t
+                      :filter #'compilation-filter
+                      :sentinel #'compilation-sentinel)))
+        (setq-local buck2--process process)
+        (add-to-list 'compilation-in-progress process)
+        (compilation--update-in-progress-mode-line)
+        (setq buck2--last-command (cons kind args))
+        (display-buffer buffer)
+        buffer))))
+
+(defun buck2--parse-args (string)
+  "Split STRING into an argument list, removing empty entries."
+  (seq-remove #'string-empty-p (split-string-and-unquote string)))
+
+(defun buck2--read-extra-args ()
+  "Prompt for extra Buck2 flags and return them as an argument list."
+  (buck2--parse-args (read-string "Extra Buck2 flags: ")))
+
+(defun buck2--read-targets ()
+  "Prompt for one or more Buck2 targets."
+  (let* ((default (ignore-errors (buck2-dwim-target)))
+         (prompt (if default
+                     (format "Target(s) (default %s): " default)
+                   "Target(s): "))
+         (input (read-string prompt nil nil default)))
+    (or (buck2--parse-args input)
+        (user-error "No targets given"))))
+
+(defun buck2--resolve-targets (prefix)
+  "Resolve targets for a build/test/run command.
+PREFIX is the raw prefix argument.  A prefix arg prompts for targets; a
+non-empty region supplies target literals; otherwise DWIM is used when
+`buck2-dwim-enabled' is non-nil."
+  (cond
+   (prefix
+    (buck2--read-targets))
+   ((use-region-p)
+    (or (buck2--targets-in-region)
+        (user-error "No Buck2 targets found in the region")))
+   (buck2-dwim-enabled
+    (list (buck2-dwim-target)))
+   (t
+    (buck2--read-targets))))
+
+(defun buck2--single-target (prefix)
+  "Resolve exactly one target, signalling an error for multiple targets."
+  (let ((targets (buck2--resolve-targets prefix)))
+    (if (cdr targets)
+        (user-error "buck2-run accepts only one target: %s"
+                    (string-join targets " "))
+      (car targets))))
+
+(defun buck2--command-args (subcommand extra-flags positionals)
+  "Build Buck2 arguments for SUBCOMMAND.
+EXTRA-FLAGS are prompted flags, POSITIONALS are the targets or expression.
+`buck2-extra-args' are included for every invocation."
+  (append (list subcommand) buck2-extra-args extra-flags positionals))
+
+;;;###autoload
+(defun buck2-build (&optional prefix)
+  "Build Buck2 targets in a *buck2-build* buffer.
+With PREFIX, prompt for targets and extra Buck2 flags.  Otherwise use the
+active region or the DWIM target when `buck2-dwim-enabled' is non-nil."
+  (interactive "P")
+  (let* ((targets (buck2--resolve-targets prefix))
+         (extra (when prefix (buck2--read-extra-args)))
+         (args (buck2--command-args "build" extra targets)))
+    (buck2--run "build" args)))
+
+;;;###autoload
+(defun buck2-test (&optional prefix)
+  "Test Buck2 targets in a *buck2-test* buffer.
+With PREFIX, prompt for targets and extra Buck2 flags.  Otherwise use the
+active region or the DWIM target when `buck2-dwim-enabled' is non-nil."
+  (interactive "P")
+  (let* ((targets (buck2--resolve-targets prefix))
+         (extra (when prefix (buck2--read-extra-args)))
+         (args (buck2--command-args "test" extra targets)))
+    (buck2--run "test" args)))
+
+;;;###autoload
+(defun buck2-run (&optional prefix)
+  "Run a Buck2 target in a *buck2-run* buffer.
+With PREFIX, prompt for the target and extra Buck2 flags.  Always prompt for
+program arguments, which are passed after `--'."
+  (interactive "P")
+  (let* ((target (buck2--single-target prefix))
+         (extra (when prefix (buck2--read-extra-args)))
+         (program-args (buck2--parse-args
+                        (read-string "Program arguments after --: ")))
+         (args (append (buck2--command-args "run" extra (list target))
+                       (when program-args
+                         (cons "--" program-args)))))
+    (buck2--run "run" args)))
+
+;;;###autoload
+(defun buck2-query (&optional prefix)
+  "Run a Buck2 query expression in a *buck2-query* buffer.
+Always prompt for the expression.  With PREFIX, also prompt for extra Buck2
+flags."
+  (interactive "P")
+  (let ((expression (read-string "Buck2 query expression: ")))
+    (when (string-empty-p expression)
+      (user-error "Query expression cannot be empty"))
+    (let* ((extra (when prefix (buck2--read-extra-args)))
+           (args (buck2--command-args "query" extra (list expression))))
+      (buck2--run "query" args))))
+
+;;;###autoload
+(defun buck2-targets (&optional prefix)
+  "List Buck2 targets for the current package in a *buck2-targets* buffer.
+With PREFIX, prompt for another package or target pattern.  With an active
+region, prefer a Buck2 target literal in the region, or use the region text
+as the pattern."
+  (interactive "P")
+  (let ((default (ignore-errors (buck2--buffer-package-pattern))))
+    (let ((pattern
+           (cond
+            ((use-region-p)
+             (or (car (buck2--targets-in-region))
+                 (string-trim (buffer-substring-no-properties
+                               (region-beginning) (region-end)))))
+            (prefix
+             (read-string (format "Buck2 target pattern%s: "
+                                  (if default
+                                      (format " (default %s)" default)
+                                    ""))
+                          nil nil default))
+            (t
+             (or default
+                 (user-error "Cannot determine the current Buck2 package"))))))
+      (when (or (null pattern) (string-empty-p pattern))
+        (user-error "No Buck2 target pattern given"))
+      (buck2--run "targets"
+                  (buck2--command-args "targets" nil (list pattern))))))
+
+;;;###autoload
+(defun buck2-clean (&optional prefix)
+  "Run `buck2 clean' in a *buck2-clean* buffer.
+With PREFIX, prompt for extra Buck2 flags."
+  (interactive "P")
+  (buck2--run "clean"
+              (buck2--command-args "clean"
+                                   (when prefix (buck2--read-extra-args))
+                                   nil)))
+
+;;;###autoload
+(defun buck2-kill (&optional prefix)
+  "Run `buck2 kill' in a *buck2-kill* buffer.
+With PREFIX, prompt for extra Buck2 flags."
+  (interactive "P")
+  (buck2--run "kill"
+              (buck2--command-args "kill"
+                                   (when prefix (buck2--read-extra-args))
+                                   nil)))
+
+;;;###autoload
+(defun buck2-last-command (&optional _prefix)
+  "Re-run the last Buck2 invocation with the same arguments."
+  (interactive "P")
+  (unless buck2--last-command
+    (user-error "No Buck2 command has been run yet"))
+  (buck2--run (car buck2--last-command) (cdr buck2--last-command)))
+
+(provide 'buck2-commands)
+
+;;; buck2-commands.el ends here
