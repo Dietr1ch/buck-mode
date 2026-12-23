@@ -121,6 +121,32 @@ If EXIT-CODE is non-nil, exit with that status."
     (set-file-modes script #o755)
     script))
 
+(defun buck2-test--fake-file-targets-executable (root)
+  "Create a fake Buck2 executable that prints `BUCK2_TEST_TARGET_FILE'."
+  (let ((script (expand-file-name "fake-buck2-file-targets" root)))
+    (buck2-test--write
+     script
+     (concat
+      "#!/usr/bin/env bash\n"
+      "sleep \"${BUCK2_TEST_SLEEP:-0}\"\n"
+      "cat \"${BUCK2_TEST_TARGET_FILE:?}\"\n"))
+    (set-file-modes script #o755)
+    script))
+
+(defun buck2-test--write-targets-file (file names &optional package)
+  "Write JSON-lines target data for NAMES to FILE.
+PACKAGE defaults to `root//foo'."
+  (let ((package (or package "root//foo")))
+    (buck2-test--write
+     file
+     (concat
+      (mapconcat
+       (lambda (name)
+         (format "{\"buck.package\":\"%s\",\"name\":\"%s\"}"
+                 package name))
+       names "\n")
+      "\n"))))
+
 (defun buck2-test--reset-target-cache ()
   "Clear cached and in-flight Buck2 target data."
   (clrhash buck2--target-cache)
@@ -356,6 +382,93 @@ If EXIT-CODE is non-nil, exit with that status."
                              '("//foo:bar" "//foo:baz"))))
             (let ((buck2-target-cache-ttl -1))
               (should-not (buck2--targets-fresh-p "//foo:"))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-target-cache-expiry ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-file-targets-executable root))
+           (targets-file (expand-file-name "targets.json" root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (process-environment
+            (cons (concat "BUCK2_TEST_TARGET_FILE=" targets-file)
+                  process-environment)))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (buck2-test--write-targets-file targets-file '("one"))
+            (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                           '("//foo:one")))
+            (buck2-test--write-targets-file targets-file '("two"))
+            (let ((buck2-target-cache-ttl -1))
+              (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                             '("//foo:two")))
+              (should (equal (buck2--targets-cached "//foo:")
+                             '("//foo:two")))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-target-cache-force ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-file-targets-executable root))
+           (targets-file (expand-file-name "targets.json" root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (process-environment
+            (cons (concat "BUCK2_TEST_TARGET_FILE=" targets-file)
+                  process-environment))
+           (refreshed nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (buck2-test--write-targets-file targets-file '("one"))
+            (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                           '("//foo:one")))
+            (buck2-test--write-targets-file targets-file '("two"))
+            (buck2--fetch-targets
+             "//foo:"
+             (lambda (targets error)
+               (should-not error)
+               (setq refreshed targets))
+             t)
+            (buck2-test--wait-for-targets "//foo:")
+            (should (equal refreshed '("//foo:two")))
+            (should (equal (buck2--targets-cached "//foo:")
+                           '("//foo:two"))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-target-cache-project-scope ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-file-targets-executable root))
+           (targets-a (expand-file-name "targets-a.json" root))
+           (targets-b (expand-file-name "targets-b.json" root))
+           (file-a (expand-file-name "foo/BUCK" root))
+           (other-root (buck2-test--make-project))
+           (file-b (expand-file-name "foo/BUCK" other-root))
+           (buck2-executable fake)
+           (buck2-extra-args nil))
+      (unwind-protect
+          (progn
+            (buck2-test--write-targets-file targets-a '("one"))
+            (buck2-test--write-targets-file targets-b '("two"))
+            (buck2-test--with-file-buffer file-a
+              (let ((process-environment
+                     (cons (concat "BUCK2_TEST_TARGET_FILE=" targets-a)
+                           process-environment)))
+                (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                               '("//foo:one")))))
+            (buck2-test--with-file-buffer file-b
+              (let ((process-environment
+                     (cons (concat "BUCK2_TEST_TARGET_FILE=" targets-b)
+                           process-environment)))
+                (should (equal (buck2--fetch-targets-sync "//foo:" 5)
+                               '("//foo:two"))))))
+        (delete-directory other-root t)
         (buck2-test--kill-buck2-buffers)))))
 
 (ert-deftest buck2-test-target-completion ()

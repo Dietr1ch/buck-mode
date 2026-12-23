@@ -60,8 +60,9 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
   - Diagnostic regexp registration, ~next-error~ navigation, and compilation
     result highlighting.
   - Target JSON-line/plain-label parsing, cell-qualified label normalization,
-    project-scoped caching, async completion-at-point, target prompt candidates,
-    and the ~buck2-targets~ listing command.
+    project-scoped caching (including TTL expiry and forced refresh), async
+    completion-at-point, target prompt candidates, and the ~buck2-targets~
+    listing command.
 - Real ~buck2~ output should be sampled when changing diagnostic parsing,
   result highlighting, or target discovery; the Buck2 CLI output format is the
   source of truth.

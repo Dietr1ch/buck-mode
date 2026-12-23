@@ -18,7 +18,7 @@ in [[file:requirements.org][requirements]], planned order is in
   prompt completion are implemented.
 - M4 (DWIM resolution, region extraction, and prefix prompts) is complete;
   target prompts now use R4 completion.
-- M5 (tests and documentation) is complete: 20 ERT tests, byte-compile and
+- M5 (tests and documentation) is complete: 23 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is not
   started.
@@ -54,7 +54,7 @@ in [[file:requirements.org][requirements]], planned order is in
 
 - ~just check~ passes: ~just compile~ (byte-compile with warnings as errors),
   ~just lint~ (~package-lint~ with warnings as errors), ~just reuse~ (REUSE
-  lint), and ~just test~ (20 ERT tests).
+  lint), and ~just test~ (23 ERT tests).
 - Real ~buck2~ output has been sampled and checked manually for:
   - A parse failure with a =--> BUCK:4:1= location (clickable, =next-error=
     navigates correctly).
@@ -64,6 +64,8 @@ in [[file:requirements.org][requirements]], planned order is in
     (status faces applied; summary lines not mistaken for results).
   - ~buck2 targets --json-lines= output for root and nested packages; the
     target helper normalizes labels and ~buck2-targets~ displays parsed labels.
+- Cache tests cover cache hits, TTL expiry with refetch, forced refresh, and
+  project-scoped cache keys.
 
 * Known gaps and limitations
 
