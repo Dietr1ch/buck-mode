@@ -103,18 +103,24 @@ argument lists. Therefore:
 - Processes run asynchronously; the UI must remain responsive.
 
 The runner starts processes in the invoking buffer's directory so
-package-relative target shorthands keep their meaning.  Diagnostic-path
-resolution against the Buck2 project root is handled with the error-parsing
-work in M2.
+package-relative target shorthands keep their meaning.  The output buffer's
+~default-directory~ is set to the Buck2 project root so relative diagnostic
+paths resolve correctly, and ~next-error-last-buffer~ is set to the output
+buffer so ~next-error~ works from the invoking buffer too.
 
 * Compilation mode and diagnostics
 
 - ~buck2-compilation-mode~ derives from ~compilation-mode~.
-- Error/warning locations cover Buck2's =error:=/=warning:= lines and
-  =--> path:line:col= diagnostic lines. Regexes will be validated against real
-  ~buck2 build~ output during M2.
-- Test result lines containing =PASS=, =FAIL=, and =SKIP= are highlighted
-  distinctly via font-lock rules.
+- A dedicated =buck2= entry in ~compilation-error-regexp-alist-alist~ matches
+  =--> path:line:col= lines (with an optional timestamp prefix) and resolves
+  them relative to the output buffer's project-root ~default-directory~.
+- The mode uses only the =buck2= error rule, so traceback-like
+  =* BUCK:1, in <module>= lines are not treated as error locations.
+- =error:= and =warning:= labels are highlighted with the compilation error
+  and warning faces.
+- Test result lines are highlighted distinctly: both uppercase =PASS=,
+  =FAIL=, =SKIP= and current Buck2 timestamped formats such as
+  =✓ Pass:=, =✗ Fail:=, and =○ Skip:=.
 - Non-zero exit codes show output and status without raising an Elisp error.
 
 * Target discovery, completion, and DWIM
@@ -176,9 +182,10 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 - A fake ~buck2~ script is used through a temporary ~buck2-executable~ override so
   tests do not require a real Buck2 project for parsing, DWIM, completion, and
   command-argument tests.
-- Tests cover target parsing, DWIM resolution, completion candidates, prefix/region
-  behavior, process argument construction (no shell string), and buffer
-  selection/naming for concurrent invocations.
+- Tests cover target parsing, DWIM resolution, completion candidates,
+  prefix/region behavior, process argument construction (no shell string),
+  buffer selection/naming for concurrent invocations, diagnostic
+  regexp/~next-error~ navigation, and test-result highlighting.
 - Source files must byte-compile without warnings and pass ~package-lint~.
 - The =Justfile= provides the standard flows: ~just test~, ~just compile~,
   ~just lint~, ~just reuse~, ~just check~, ~just autoloads~, and ~just clean~.

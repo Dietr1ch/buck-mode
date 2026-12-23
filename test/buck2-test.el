@@ -80,6 +80,23 @@
     (set-file-modes script #o755)
     script))
 
+(defun buck2-test--fake-output-executable (root output &optional exit-code)
+  "Create a fake Buck2 executable in ROOT that prints OUTPUT.
+If EXIT-CODE is non-nil, exit with that status."
+  (let ((script (expand-file-name "fake-buck2-output" root)))
+    (buck2-test--write
+     script
+     (concat
+      "#!/usr/bin/env bash\n"
+      "cat <<'BUCK2_TEST_OUTPUT'\n"
+      output
+      (unless (string-suffix-p "\n" output) "\n")
+      "BUCK2_TEST_OUTPUT\n"
+      (when exit-code
+        (format "exit %d\n" exit-code))))
+    (set-file-modes script #o755)
+    script))
+
 (defun buck2-test--wait-for-process (buffer)
   "Wait until BUFFER's process exits."
   (let ((deadline (+ (float-time) 5)))
@@ -384,6 +401,74 @@
             (should (eq (key-binding (kbd "C-c x b")) 'buck2-build))
             (should-not (eq (key-binding (kbd "C-c b b")) 'buck2-build))))
       (customize-set-variable 'buck2-keymap-prefix old))))
+
+(ert-deftest buck2-test-compilation-highlighting ()
+  (with-temp-buffer
+    (insert (concat
+             "[2026-12-23T14:03:48.743-03:00] ✓ Pass: root//:pass (0.0s)\n"
+             "[2026-12-23T14:03:48.743-03:00] ✗ Fail: root//:fail (0.0s)\n"
+             "[2026-12-23T14:03:48.743-03:00] ○ Skip: root//:skip (0.0s)\n"
+             "PASS    <100ms  1 Passed   0 Skipped   0 Failed   //:pass\n"
+             "FAIL    <100ms  0 Passed   0 Skipped   1 Failed   //:fail\n"
+             "SKIP    <100ms  0 Passed   1 Skipped   0 Failed   //:skip\n"
+             "Tests finished: Pass 1. Fail 1. Timeout 0. Fatal 0. Skip 0.\n"
+             "    0: error: Example error\n"
+             "    1: warning: Example warning\n"))
+    (buck2-compilation-mode)
+    (font-lock-ensure)
+    (cl-flet ((faces-at (needle)
+                (goto-char (point-min))
+                (search-forward needle)
+                (let ((face (get-text-property (match-beginning 0) 'face)))
+                  (if (listp face) face (list face)))))
+      (should (memq 'buck2-test-pass (faces-at "✓ Pass")))
+      (should (memq 'buck2-test-fail (faces-at "✗ Fail")))
+      (should (memq 'buck2-test-skip (faces-at "○ Skip")))
+      (should (memq 'buck2-test-pass (faces-at "PASS    <100ms")))
+      (should (memq 'buck2-test-fail (faces-at "FAIL    <100ms")))
+      (should (memq 'buck2-test-skip (faces-at "SKIP    <100ms")))
+      (should-not (memq 'buck2-test-pass (faces-at "Pass 1")))
+      (should (memq 'compilation-error (faces-at "error:")))
+      (should (memq 'compilation-warning (faces-at "warning:"))))))
+
+(ert-deftest buck2-test-diagnostic-navigation ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (let* ((sample
+            (concat
+             "BUILD FAILED\n"
+             "Error evaluating build file: `root//:BUCK`\n"
+             "\n"
+             "Caused by:\n"
+             "    0: error: Error coercing attribute `srcs`\n"
+             "        --> foo/BUCK:2:5\n"
+             "         |\n"
+             "       2 |     name = \"hello\",\n"
+             "         |     ^\n"
+             "       Traceback (most recent call last):\n"
+             "         * BUCK:1, in <module>\n"))
+           (fake (buck2-test--fake-output-executable root sample 3))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (buck2-dwim-enabled t)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (let ((out (buck2-build)))
+              (buck2-test--wait-for-process out)
+              (with-current-buffer out
+                (should (equal default-directory
+                               (file-name-as-directory root))))
+              (should (eq next-error-last-buffer out))
+              (next-error 1)
+              (let ((target (window-buffer (selected-window))))
+                (should (equal (buffer-file-name target)
+                               (expand-file-name "foo/BUCK" root)))
+                (with-current-buffer target
+                  (should (= (line-number-at-pos) 2)))))
+              (should-error (next-error 1) :type 'user-error))
+        (buck2-test--kill-buck2-buffers)))))
 
 (provide 'buck2-test)
 

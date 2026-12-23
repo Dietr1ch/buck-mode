@@ -71,9 +71,9 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 - Each invocation runs in its own buffer with a derived mode ~buck2-compilation-mode~ (child of ~compilation-mode~), using a ~make-process~ runner with argument lists. Do not use ~compilation-start~'s command-string interface: it starts a shell, which the technical constraints forbid; use ~compilation-mode~'s error parsing and navigation instead.
 - Buffer names: ~*buck2-build*~, ~*buck2-test*~, ~*buck2-run*~, ~*buck2-query*~, ~*buck2-clean*~, ~*buck2-kill*~, and ~*buck2-targets*~ for the listing command. Multiple concurrent invocations of the same kind get ~*buck2-test*<2>~, etc. (uniquify names with ~<2>~, ~<3>~, ... like ~generate-new-buffer~).
 - ~buck2-compilation-mode~ must:
-  - Parse ~buck2~ error output into clickable file:line:col links (match =error:=/=warning:= lines and =--> path:line:col= format from buck2 diagnostics).
-  - Enable ~next-error~/~previous-error~ navigation.
-  - Highlight =PASS=/=FAIL=/=SKIP= test result lines distinctly.
+  - Identify =error:=/=warning:= diagnostics and parse their =--> path:line:col= locations into clickable file:line:col links.
+  - Enable ~next-error~/~previous-error~ navigation, including from the invoking buffer after a run.
+  - Highlight test result lines distinctly: both uppercase =PASS=/=FAIL=/=SKIP= and current timestamped =✓ Pass:=/=✗ Fail:=/=○ Skip:= forms.
 - Running commands must not block Emacs.
 
 ** R4. Target completion

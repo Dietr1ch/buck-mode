@@ -14,6 +14,7 @@
 
 (require 'buck2-targets)
 (require 'compile)
+(require 'font-lock)
 (require 'seq)
 (require 'subr-x)
 
@@ -27,9 +28,62 @@
 (defvar buck2--last-command nil
   "The last interactive Buck2 invocation as (KIND . ARGS).")
 
+(defface buck2-test-pass
+  '((t :inherit success))
+  "Face for passing Buck2 test result lines."
+  :group 'buck2)
+
+(defface buck2-test-fail
+  '((t :inherit error))
+  "Face for failing Buck2 test result lines."
+  :group 'buck2)
+
+(defface buck2-test-skip
+  '((t :inherit warning))
+  "Face for skipped Buck2 test result lines."
+  :group 'buck2)
+
+(defvar buck2-test-pass-face 'buck2-test-pass
+  "Face used for passing Buck2 test result lines.")
+(defvar buck2-test-fail-face 'buck2-test-fail
+  "Face used for failing Buck2 test result lines.")
+(defvar buck2-test-skip-face 'buck2-test-skip
+  "Face used for skipped Buck2 test result lines.")
+
+(defconst buck2--diagnostic-regexp
+  (concat "^[ \t]*\\(?:\\[[^]\n]+\\][ \t]*\\)?"
+          "-->[ \t]*\\([^:\n]+\\):\\([0-9]+\\):\\([0-9]+\\)")
+  "Regexp matching a Buck2 diagnostic location line.
+The groups are the file, line, and column.")
+
+(add-to-list 'compilation-error-regexp-alist-alist
+             (list 'buck2 buck2--diagnostic-regexp 1 2 3))
+
+(defconst buck2--test-line-prefix
+  (concat "^[ \t]*\\(?:\\[[^]\n]+\\][ \t]*\\)?"
+          "\\(?:[^[:alnum:][:space:]]+[ \t]*\\)?")
+  "Regexp matching an optional timestamp and status symbol before a result.")
+
 ;;;###autoload
 (define-derived-mode buck2-compilation-mode compilation-mode "Buck2"
-  "Major mode for Buck2 output buffers.")
+  "Major mode for Buck2 output buffers.
+Buck2 diagnostic locations are navigable with `next-error', and test result
+lines are highlighted by status."
+  (setq-local compilation-error-regexp-alist '(buck2))
+  (font-lock-add-keywords
+   nil
+   (list
+    (list (concat buck2--test-line-prefix
+                  "\\(?:PASS\\|Pass\\)\\b.*$")
+          0 'buck2-test-pass-face 'prepend)
+    (list (concat buck2--test-line-prefix
+                  "\\(?:FAIL\\|Fail\\)\\b.*$")
+          0 'buck2-test-fail-face 'prepend)
+    (list (concat buck2--test-line-prefix
+                  "\\(?:SKIP\\|Skip\\)\\b.*$")
+          0 'buck2-test-skip-face 'prepend)
+    (list "\\_<error\\_>:" 0 'compilation-error-face 'prepend)
+    (list "\\_<warning\\_>:" 0 'compilation-warning-face 'prepend))))
 
 (defun buck2--resolve-executable ()
   "Return the absolute path to the configured Buck2 executable."
@@ -44,26 +98,33 @@ KIND names the output buffer as *buck2-KIND*.  ARGS is the complete argument
 list after the executable.  Return the output buffer."
   (let* ((executable (buck2--resolve-executable))
          (command (cons executable args))
-         (directory default-directory)
+         (directory (expand-file-name default-directory))
+         (root (or (ignore-errors (buck2--project-root directory))
+                   directory))
          (buffer (generate-new-buffer (format "*buck2-%s*" kind))))
     (with-current-buffer buffer
       (buck2-compilation-mode)
-      (setq default-directory directory)
+      ;; Use the project root so relative diagnostic paths resolve correctly.
+      (setq default-directory root)
       (setq compilation--start-time (float-time))
       (let ((inhibit-read-only t))
-        (insert (format "$ %s\n" (string-join command " "))))
-      (let ((process (make-process
-                      :name (format "buck2-%s" kind)
-                      :buffer buffer
-                      :command command
-                      :connection-type 'pipe
-                      :coding 'utf-8-unix
-                      :noquery t
-                      :filter #'compilation-filter
-                      :sentinel #'compilation-sentinel)))
+        (insert (format "$ %s\n" (string-join command " ")))))
+    (let ((process
+           (let ((default-directory directory))
+             (make-process
+              :name (format "buck2-%s" kind)
+              :buffer buffer
+              :command command
+              :connection-type 'pipe
+              :coding 'utf-8-unix
+              :noquery t
+              :filter #'compilation-filter
+              :sentinel #'compilation-sentinel))))
+      (with-current-buffer buffer
         (setq-local buck2--process process)
         (add-to-list 'compilation-in-progress process)
         (compilation--update-in-progress-mode-line)
+        (setq next-error-last-buffer buffer)
         (setq buck2--last-command (cons kind args))
         (display-buffer buffer)
         buffer))))
