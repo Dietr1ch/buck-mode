@@ -24,14 +24,24 @@
   "Create a temporary Buck2 project and return its root directory."
   (let ((root (file-name-as-directory
                (make-temp-file "buck2-test-project-" t))))
+    (buck2-test--write (expand-file-name ".buckroot" root) "")
     (buck2-test--write (expand-file-name ".buckconfig" root)
                        "[cells]\nroot = .\n")
+    (buck2-test--write (expand-file-name ".buckconfig.d/cells" root)
+                       "[cells]\nsrc = src\n")
     (buck2-test--write (expand-file-name "foo/BUCK" root)
                        (concat "genrule(\n"
                                "    name = \"hello\",\n"
                                "    srcs = [\"a.txt\"],\n"
                                "    deps = [\"//\"],\n"
                                ")\n"))
+    (buck2-test--write (expand-file-name "src/package/BUCK" root)
+                       (concat "genrule(\n"
+                               "    name = \"hello\",\n"
+                               "    deps = [\"//\"],\n"
+                               ")\n"))
+    (buck2-test--write (expand-file-name "src/.buckconfig" root)
+                       "# Cell-local configuration.\n")
     (buck2-test--write (expand-file-name "foo/sub/file.bzl" root)
                        "x = 1\n")
     (buck2-test--write (expand-file-name "foo/plain.txt" root)
@@ -110,6 +120,9 @@ If EXIT-CODE is non-nil, exit with that status."
       "case \"$*\" in\n"
       "  *\"//foo:\"*)\n"
       "    printf '%s\\n' '{\"buck.package\":\"root//foo\",\"name\":\"bar\"}' '{\"buck.package\":\"root//foo\",\"name\":\"baz\"}'\n"
+      "    ;;\n"
+      "  *\"src//package:\"*)\n"
+      "    printf '%s\\n' '{\"buck.package\":\"src//package\",\"name\":\"hello\"}'\n"
       "    ;;\n"
       "  *\"//:\"*)\n"
       "    printf '%s\\n' '{\"buck.package\":\"root//\",\"name\":\"hello\"}'\n"
@@ -241,6 +254,12 @@ PACKAGE defaults to `root//foo'."
     (buck2-test--with-file-buffer (expand-file-name "foo/sub/file.bzl" root)
       (should (equal (buck2-dwim-target) "//foo:"))
       (should (equal (buck2--buffer-package-name) "foo")))
+    (buck2-test--with-file-buffer (expand-file-name "src/package/BUCK" root)
+      (should (equal (buck2--buffer-package-name) "package"))
+      (should (equal (buck2-dwim-target) "src//package:"))
+      (goto-char (point-min))
+      (search-forward "hello")
+      (should (equal (buck2-dwim-target) "src//package:hello")))
     (buck2-test--with-file-buffer (expand-file-name "bar/plain.txt" root)
       (should-error (buck2-dwim-target) :type 'user-error))))
 
@@ -252,6 +271,26 @@ PACKAGE defaults to `root//foo'."
       (goto-char (point-max))
       (should (equal (buck2--targets-in-region)
                      '("//foo:bar" ":baz"))))))
+
+(ert-deftest buck2-test-cell-config-sources ()
+  (buck2-test--with-project
+    ;; A cell-local .buckconfig must not move the project root.
+    (should (equal (file-name-as-directory
+                    (buck2--project-root (expand-file-name "src/package" root)))
+                   root))
+    (buck2-test--write (expand-file-name ".buckconfig.local" root)
+                       "[cells]\nlocal = local\n")
+    (buck2-test--write (expand-file-name "local/BUCK" root)
+                       "genrule(\n    name = \"hello\",\n)\n")
+    (buck2-test--with-file-buffer (expand-file-name "local/BUCK" root)
+      (should (equal (buck2--buffer-package-target) "local//:")))
+    ;; A nested .buckroot bounds project-root discovery.
+    (let ((nested (expand-file-name "nested/" root)))
+      (buck2-test--write (expand-file-name ".buckroot" nested) "")
+      (buck2-test--write (expand-file-name ".buckconfig" nested)
+                         "[cells]\nroot = .\n")
+      (should (equal (file-name-as-directory (buck2--project-root nested))
+                     (file-name-as-directory nested))))))
 
 (ert-deftest buck2-test-command-args ()
   (let ((buck2-extra-args '("--config" "a=b")))
@@ -286,6 +325,28 @@ PACKAGE defaults to `root//foo'."
                          "fake buck2 output" (buffer-string))))
               (should (equal buck2--last-command
                              '("build" "build" "--flag a b" "//foo:")))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-cell-build-command ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (let* ((fake (buck2-test--fake-executable root))
+           (file (expand-file-name "src/package/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil)
+           (buck2-dwim-enabled t)
+           (buck2--last-command nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (goto-char (point-min))
+            (should (equal (buck2--buffer-package-target) "src//package:"))
+            (let ((out (buck2-build)))
+              (buck2-test--wait-for-process out)
+              (with-current-buffer out
+                (should (string-match-p
+                         (regexp-quote "<src//package:>") (buffer-string)))))
+            (should (equal buck2--last-command
+                           '("build" "build" "src//package:"))))
         (buck2-test--kill-buck2-buffers)))))
 
 (ert-deftest buck2-test-concurrent-buffers ()
@@ -382,6 +443,30 @@ PACKAGE defaults to `root//foo'."
                              '("//foo:bar" "//foo:baz"))))
             (let ((buck2-target-cache-ttl -1))
               (should-not (buck2--targets-fresh-p "//foo:"))))
+        (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-cell-targets ()
+  (buck2-test--with-project
+    (buck2-test--kill-buck2-buffers)
+    (buck2-test--reset-target-cache)
+    (let* ((fake (buck2-test--fake-targets-executable root))
+           (file (expand-file-name "src/package/BUCK" root))
+           (buck2-executable fake)
+           (buck2-extra-args nil))
+      (unwind-protect
+          (buck2-test--with-file-buffer file
+            (should (equal (buck2--buffer-package-target) "src//package:"))
+            (should (equal (buck2--fetch-targets-sync "src//package:" 5)
+                           '("src//package:hello")))
+            (should (equal (buck2--target-candidate-list
+                            "src//package:" '("src//package:hello"))
+                           '("src//package:hello" ":hello")))
+            (goto-char (point-min))
+            (search-forward "deps = [\"//")
+            (let ((result (buck2-completion-at-point)))
+              (should result)
+              (should (member "src//package:hello" (nth 2 result)))
+              (should (member ":hello" (nth 2 result)))))
         (buck2-test--kill-buck2-buffers)))))
 
 (ert-deftest buck2-test-target-cache-expiry ()

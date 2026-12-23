@@ -69,6 +69,11 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 - ~buck2-run~ prompts for program args after =--=.
 - All commands respect a customizable ~buck2-executable~ (default ~"buck2"~)
   and ~buck2-extra-args~ (list, default ~nil~).
+- Generated target labels must identify the containing Buck2 cell when the
+  package is outside the root cell (for example ~src//package:target~);
+  root-cell packages use ~//package:target~. Commands run from the invoking
+  buffer's directory, so targets must remain valid from nested package and cell
+  directories.
 
 ** R3. Output buffers
 - Each invocation runs in its own buffer with a derived mode
@@ -99,8 +104,9 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
   and caches candidates per package with a TTL (~buck2-target-cache-ttl~,
   default 60s). ~completion-at-point~ and the public ~buck2-targets~ listing
   command reuse this helper; the helper does the bulk of the work.
-- Candidate format: ~//path/to/pkg:target~ and ~:target~ shorthand when in the
-  same package.
+- Candidate format: cell-qualified labels such as ~src//path/to/pkg:target~ for
+  non-root cells, ~//path/to/pkg:target~ for the root cell, and ~:target~
+  shorthand when in the same package.
 - Completion must be async-safe: never block the UI on a slow ~buck2~ call; use
   ~make-process~ with a sentinel and refresh ~completion-at-point~ when results
   arrive, or fall back to a synchronous call with a short timeout
@@ -109,11 +115,13 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 ** R5. DWIM target resolution
 - ~buck2-dwim-target~ function returns the best target for the current buffer:
   1. If point is inside a ~name = "..."~ attribute of a rule, use
-     ~//<pkg>:<that-name>~.
-  2. Otherwise, if buffer is a ~BUCK~ file, use ~//<pkg>:~ (Buck2's implicit
-     rule-name = dir name).
+     the cell-qualified label ~//<pkg>:<that-name>~ in the root cell, or
+     ~cell//<pkg>:<that-name>~ in another cell.
+  2. Otherwise, if buffer is a ~BUCK~ file, use the cell-qualified package
+     label (Buck2's implicit rule-name = dir name).
   3. Otherwise, walk up from ~buffer-file-name~ to the nearest ancestor
-     containing a ~BUCK~ file and use ~//<that-pkg>:~.
+     containing a ~BUCK~ file without leaving the current cell, and use that
+     package's cell-qualified label.
   4. If no ~BUCK~ file is found, signal a user-error with a clear message.
 - ~buck2-build~/~buck2-test~/~buck2-run~ with no prefix arg and no region: use
   the DWIM target, **but only when ~buck2-dwim-enabled~ is non-nil (default

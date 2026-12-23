@@ -17,8 +17,8 @@ in [[file:requirements.org][requirements]], planned order is in
   project/package cache, JSON-lines parsing, completion-at-point, and target
   prompt completion are implemented.
 - M4 (DWIM resolution, region extraction, and prefix prompts) is complete;
-  target prompts now use R4 completion.
-- M5 (tests and documentation) is complete: 23 ERT tests, byte-compile and
+  target prompts now use R4 completion, and DWIM targets are cell-aware.
+- M5 (tests and documentation) is complete: 26 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
   implemented in the separate =spacemacs-layer-buck= repository. The layer
@@ -44,7 +44,7 @@ in [[file:requirements.org][requirements]], planned order is in
 | # | Criterion                                                                   | Status                           |
 |---+-----------------------------------------------------------------------------+----------------------------------|
 | 1 | Opening a BUCK file activates Starlark highlighting and Buck2 commands      | Done                             |
-| 2 | =C-c b b= builds =//<pkg>:= and shows output in =*buck2-build*=             | Done                             |
+| 2 | =C-c b b= builds the cell-qualified DWIM target and shows its output        | Done                             |
 | 3 | Target completion after =buck2 build =                                      | Done                             |
 | 4 | Failing build diagnostics are clickable and =next-error= navigates          | Done                             |
 | 5 | Concurrent =buck2 test= invocations get separate buffers                    | Done                             |
@@ -57,7 +57,7 @@ in [[file:requirements.org][requirements]], planned order is in
 
 - ~just check~ passes: ~just compile~ (byte-compile with warnings as errors),
   ~just lint~ (~package-lint~ with warnings as errors), ~just reuse~ (REUSE
-  lint), and ~just test~ (23 ERT tests).
+  lint), and ~just test~ (26 ERT tests).
 - Real ~buck2~ output has been sampled and checked manually for:
   - A parse failure with a =--> BUCK:4:1= location (clickable, =next-error=
     navigates correctly).
@@ -69,6 +69,11 @@ in [[file:requirements.org][requirements]], planned order is in
     target helper normalizes labels and ~buck2-targets~ displays parsed labels.
 - Cache tests cover cache hits, TTL expiry with refetch, forced refresh, and
   project-scoped cache keys.
+- Cell-aware target tests cover DWIM resolution, build-command arguments,
+  target fetching, completion candidates, ~:target~ shorthand, cell
+  definitions from ~.buckconfig.d~ and ~.buckconfig.local~, and ~.buckroot~
+  project-root boundaries. A real multi-cell sample was also checked for
+  ~src//package:~ resolution from ~src/package~.
 - The separate layer's Emacs Lisp files byte-compile cleanly against Spacemacs
   core and ~lsp-mode~. Local/global keymaps, ~which-key~ label storage, prompt
   wrappers, the dispatch command, and LSP client registration and language-id

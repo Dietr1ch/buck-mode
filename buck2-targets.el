@@ -61,34 +61,128 @@ Each value is a plist with a :callbacks list.")
          t)))
 
 (defun buck2--project-root (&optional directory)
-  "Return the Buck2 cell root containing DIRECTORY.
-Signal a user-error if no `.buckconfig' or `.buckroot' is found."
-  (let ((dir (file-name-as-directory
-              (or directory default-directory))))
-    (let ((root (or (locate-dominating-file dir ".buckconfig")
-                    (locate-dominating-file dir ".buckroot"))))
-      (if root
-          (expand-file-name root)
-        (user-error "Cannot find Buck2 project root above %s"
-                    (abbreviate-file-name dir))))))
+  "Return the Buck2 project root containing DIRECTORY.
+The project root is the outermost directory at or above DIRECTORY that
+contains a `.buckconfig', without searching above the nearest `.buckroot'."
+  (let* ((dir (file-name-as-directory
+               (expand-file-name (or directory default-directory))))
+         (boundary (file-name-as-directory
+                    (or (locate-dominating-file dir ".buckroot")
+                        (expand-file-name "/"))))
+         (current dir)
+         (root nil))
+    (catch 'done
+      (while t
+        (when (file-exists-p (expand-file-name ".buckconfig" current))
+          (setq root current))
+        (when (equal current boundary)
+          (throw 'done nil))
+        (let ((parent (file-name-directory
+                       (directory-file-name current))))
+          (when (equal parent current)
+            (throw 'done nil))
+          (setq current parent))))
+    (if root
+        root
+      (user-error "Cannot find Buck2 project root above %s"
+                  (abbreviate-file-name dir)))))
+
+(defun buck2--cell-config-files (root)
+  "Return project config files that may define cells, in precedence order.
+Files are ordered from lowest to highest precedence."
+  (let* ((conf-d (expand-file-name ".buckconfig.d" root))
+         (conf-d-files
+          (when (file-directory-p conf-d)
+            (seq-filter
+             (lambda (file)
+               (and (file-regular-p file)
+                    (not (file-symlink-p file))))
+             (directory-files-recursively conf-d "")))))
+    (append (sort conf-d-files #'string<)
+            (list (expand-file-name ".buckconfig" root)
+                  (expand-file-name ".buckconfig.local" root)))))
+
+(defun buck2--read-cell-definitions (&optional directory)
+  "Return cell definitions for the project containing DIRECTORY.
+Definitions come from the root `.buckconfig', `.buckconfig.local', and
+`.buckconfig.d' files.  Each entry is (CELL-NAME . CELL-ROOT), with
+CELL-ROOT a directory name."
+  (let* ((root (file-name-as-directory (buck2--project-root directory)))
+         (cells (make-hash-table :test 'equal)))
+    (dolist (config (buck2--cell-config-files root))
+      (when (and (file-readable-p config)
+                 (not (file-directory-p config)))
+        (with-temp-buffer
+          (insert-file-contents config)
+          (goto-char (point-min))
+          (let ((section nil))
+            (while (not (eobp))
+              (cond
+               ((looking-at "^[ \t]*\\[\\([^]\n]+\\)\\]")
+                (setq section (match-string 1)))
+               ((and (equal section "cells")
+                     (looking-at
+                      "^[ \t]*\\([^#;= \t\n]+\\)[ \t]*=[ \t]*\\([^#;\n]*\\)"))
+                (let ((name (match-string 1))
+                      (value (string-trim (match-string 2))))
+                  (puthash name
+                           (file-name-as-directory
+                            (expand-file-name value root))
+                           cells))))
+              (forward-line 1))))))
+    (let (result)
+      (maphash (lambda (name path)
+                 (push (cons name path) result))
+               cells)
+      (sort result (lambda (a b) (string< (car a) (car b)))))))
+
+(defun buck2--root-cell-name (&optional directory)
+  "Return the name of the root Buck2 cell for DIRECTORY."
+  (let* ((root (file-name-as-directory (buck2--project-root directory)))
+         (root-cell (seq-find (lambda (cell)
+                                (equal (cdr cell) root))
+                              (buck2--read-cell-definitions directory))))
+    (or (car root-cell) "root")))
+
+(defun buck2--cell-info (&optional directory)
+  "Return (CELL-NAME . CELL-ROOT) for the cell containing DIRECTORY."
+  (let* ((dir (file-name-as-directory
+               (expand-file-name (or directory default-directory))))
+         (project-root (file-name-as-directory (buck2--project-root dir)))
+         (cells (buck2--read-cell-definitions dir))
+         (matches (seq-filter (lambda (cell)
+                                (string-prefix-p (cdr cell) dir))
+                              cells))
+         (cell (car (sort matches
+                          (lambda (a b)
+                            (> (length (cdr a)) (length (cdr b))))))))
+    (or cell
+        (cons (buck2--root-cell-name dir) project-root))))
 
 (defun buck2--package-name (&optional directory)
   "Return the Buck2 package name for DIRECTORY, relative to its cell root."
   (let* ((dir (file-name-as-directory (or directory default-directory)))
-         (root (file-name-as-directory (buck2--project-root dir)))
+         (root (file-name-as-directory (cdr (buck2--cell-info dir))))
          (rel (file-relative-name (directory-file-name dir)
                                   (directory-file-name root))))
     (if (member rel '("." ""))
         ""
       (if (string-prefix-p ".." rel)
-          (user-error "Directory %s is outside the Buck2 project root %s"
+          (user-error "Directory %s is outside its Buck2 cell root %s"
                       (abbreviate-file-name dir)
                       (abbreviate-file-name root))
         (replace-regexp-in-string "\\\\" "/" rel)))))
 
 (defun buck2--package-target (&optional directory)
   "Return the implicit target label for the package containing DIRECTORY."
-  (concat "//" (buck2--package-name (or directory default-directory)) ":"))
+  (let* ((dir (file-name-as-directory (or directory default-directory)))
+         (cell (buck2--cell-info dir))
+         (root-cell (buck2--root-cell-name dir))
+         (package (buck2--package-name dir)))
+    (concat (if (equal (car cell) root-cell)
+                "//"
+              (concat (car cell) "//"))
+            package ":")))
 
 (defun buck2--buffer-file-directory ()
   "Return the directory of the current buffer's file."
@@ -108,7 +202,7 @@ Signal a user-error if no `.buckconfig' or `.buckroot' is found."
   (let* ((start (if (file-directory-p filename)
                     (file-name-as-directory filename)
                   (file-name-directory filename)))
-         (root (file-name-as-directory (buck2--project-root start)))
+         (root (file-name-as-directory (cdr (buck2--cell-info start))))
          (dir (file-name-as-directory start)))
     (catch 'found
       (while t
@@ -156,9 +250,8 @@ Signal a user-error if no `.buckconfig' or `.buckroot' is found."
   "Return the target label for the enclosing rule at point, if any."
   (when-let* ((bounds (buck2--enclosing-list-bounds))
               (name (buck2--rule-name-in-form (car bounds) (cdr bounds))))
-    (concat "//"
-            (buck2--package-name (buck2--buffer-file-directory))
-            ":" name)))
+    (concat (buck2--package-target (buck2--buffer-file-directory))
+            name)))
 
 ;;;###autoload
 (defun buck2-dwim-target ()
@@ -190,22 +283,30 @@ Signal a user-error if no target can be determined."
         (setq start (match-end 0)))
       (nreverse targets))))
 
-(defun buck2--buffer-package-name ()
-  "Return the current buffer's package name, or nil if unavailable."
+(defun buck2--buffer-package-directory ()
+  "Return the current buffer's package directory, or nil if unavailable."
   (ignore-errors
     (let* ((directory (buck2--buffer-file-directory))
            (file (or buffer-file-name directory)))
       (if (and buffer-file-name
                (buck2--buck-file-p buffer-file-name))
-          (buck2--package-name directory)
-        (let ((package-dir
-               (buck2--nearest-package-directory file)))
-          (buck2--package-name (or package-dir directory)))))))
+          directory
+        (or (buck2--nearest-package-directory file)
+            directory)))))
+
+(defun buck2--buffer-package-name ()
+  "Return the current buffer's package name, or nil if unavailable."
+  (when-let* ((directory (buck2--buffer-package-directory)))
+    (buck2--package-name directory)))
+
+(defun buck2--buffer-package-target ()
+  "Return the current buffer's cell-qualified package target prefix."
+  (when-let* ((directory (buck2--buffer-package-directory)))
+    (buck2--package-target directory)))
 
 (defun buck2--buffer-package-pattern ()
   "Return the target pattern for the current buffer's package."
-  (when-let* ((package (buck2--buffer-package-name)))
-    (concat "//" package ":")))
+  (buck2--buffer-package-target))
 
 (defun buck2--resolve-executable ()
   "Return the absolute path to the configured Buck2 executable."
@@ -213,34 +314,6 @@ Signal a user-error if no target can be determined."
     (unless executable
       (user-error "Cannot find Buck2 executable %S" buck2-executable))
     executable))
-
-(defun buck2--root-cell-name (&optional directory)
-  "Return the name of the root Buck2 cell for DIRECTORY, or nil."
-  (let* ((dir (file-name-as-directory (or directory default-directory)))
-         (root (file-name-as-directory (buck2--project-root dir)))
-         (config (expand-file-name ".buckconfig" root)))
-    (when (file-readable-p config)
-      (with-temp-buffer
-        (insert-file-contents config)
-        (goto-char (point-min))
-        (let ((section nil)
-              (cell nil))
-          (while (not (eobp))
-            (cond
-             ((looking-at "^[ \t]*\\[\\([^]\n]+\\)\\]")
-              (setq section (match-string 1)))
-             ((and (equal section "cells")
-                   (looking-at
-                    "^[ \t]*\\([^#;= \t\n]+\\)[ \t]*=[ \t]*\\([^#;\n]*\\)"))
-              (let ((name (match-string 1))
-                    (value (string-trim (match-string 2))))
-                (when (or (equal value ".")
-                          (equal (file-name-as-directory
-                                  (expand-file-name value root))
-                                 root))
-                  (setq cell name)))))
-            (forward-line 1))
-          cell)))))
 
 (defun buck2--normalize-target-label (root-cell package name)
   "Return a target label for PACKAGE and NAME.
@@ -408,25 +481,24 @@ it.  Fall back to stale cached data, if any, when the timeout expires."
       (accept-process-output nil 0.05)))
   (buck2--targets-cached scope))
 
-(defun buck2--target-candidate-list (package targets)
-  "Return completion candidates for PACKAGE from target labels TARGETS.
+(defun buck2--target-candidate-list (package-prefix targets)
+  "Return completion candidates for PACKAGE-PREFIX from target labels TARGETS.
+PACKAGE-PREFIX is a cell-qualified package target prefix ending in a colon.
 Include both fully qualified labels and `:target' shorthand for labels in
 the same package."
-  (let* ((prefix (concat "//" package ":"))
-         (shorthands
-          (delq nil
-                (mapcar (lambda (target)
-                          (when (string-prefix-p prefix target)
-                            (concat ":"
-                                    (substring target (length prefix)))))
-                        targets))))
+  (let ((shorthands
+         (delq nil
+               (mapcar (lambda (target)
+                         (when (string-prefix-p package-prefix target)
+                           (concat ":"
+                                   (substring target (length package-prefix)))))
+                       targets))))
     (append targets shorthands)))
 
-(defun buck2--target-prompt-candidates (package)
-  "Return completion candidates for PACKAGE, fetching targets if needed."
-  (let* ((scope (concat "//" package ":"))
-         (targets (buck2--fetch-targets-sync scope)))
-    (buck2--target-candidate-list package targets)))
+(defun buck2--target-prompt-candidates (package-prefix)
+  "Return completion candidates for PACKAGE-PREFIX, fetching if needed."
+  (let ((targets (buck2--fetch-targets-sync package-prefix)))
+    (buck2--target-candidate-list package-prefix targets)))
 
 (defun buck2--target-list-open-p ()
   "Return non-nil if point is inside a target-label list attribute."
@@ -483,8 +555,8 @@ context changed."
 Inside target-label lists in a BUCK file, return cached targets and start an
 asynchronous fetch when the cache is stale or missing."
   (when-let* ((bounds (buck2--target-string-bounds))
-              (package (buck2--buffer-package-name)))
-    (let* ((scope (concat "//" package ":"))
+              (package-target (buck2--buffer-package-target)))
+    (let* ((scope package-target)
            (fresh (buck2--targets-fresh-p scope))
            (targets (buck2--targets-cached scope))
            (buffer (current-buffer))
@@ -497,7 +569,7 @@ asynchronous fetch when the cache is stale or missing."
                (unless error
                  (buck2--refresh-completion buffer point))))
           (error nil)))
-      (let ((candidates (buck2--target-candidate-list package targets)))
+      (let ((candidates (buck2--target-candidate-list package-target targets)))
         (when candidates
           (list (car bounds) (cdr bounds) candidates))))))
 

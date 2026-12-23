@@ -39,8 +39,10 @@ in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org]
 
 * Acceptance criteria
 1. Opening a ~BUCK~ file activates Starlark highlighting and Buck2 commands.
-2. ~C-c b b~ in a ~BUCK~ file with DWIM enabled runs ~buck2 build //<pkg>:~ and
-   shows output in ~*buck2-build*~.
+2. ~C-c b b~ in a ~BUCK~ file with DWIM enabled runs ~buck2 build~ with the
+   cell-qualified target (for example ~//<pkg>:~ for the root cell or
+   ~src//<pkg>:~ for a package in the ~src~ cell) and shows output in
+   ~*buck2-build*~.
 3. Typing ~//~ after ~buck2 build ~ offers completion candidates from
    ~buck2 targets~.
 4. A failing build's error output is clickable and ~next-error~ jumps to the
@@ -91,7 +93,7 @@ in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org]
   ~which-key-show-top-level~ / ~describe-key~ in a real Spacemacs run.
 
 * Deferred items
-- Cell-relative target syntax (~//cell//pkg:target~).
+- Cell aliases and external cell configurations.
 - Optional linting/formatting via ~starlark-rust~ (not needed for the required
   feature set).
 - Windows/macOS support and BXL authoring (non-goals, listed in

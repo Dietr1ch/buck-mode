@@ -59,7 +59,10 @@ flags; query, clean, and kill prompt for extra flags. Target prompts offer
 completion from ~buck2 targets~. Build/test prompts accept multiple targets
 separated by commas or whitespace; run expects one. In BUCK files,
 ~completion-at-point~ offers target labels inside target-label lists such as
-~deps = [...]~. See
+~deps = [...]~. In multi-cell Buck2 repositories, targets use the containing
+cell prefix (for example ~src//package:target~), while root-cell packages keep
+the shorter ~//package:target~ form. DWIM targets, prompt candidates, and
+~completion-at-point~ use this cell-aware spelling. See
 [[file:docs/requirements.org][requirements]] for the full command and DWIM
 semantics.
 

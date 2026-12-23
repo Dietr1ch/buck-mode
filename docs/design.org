@@ -106,10 +106,14 @@ argument lists. Therefore:
 - Processes run asynchronously; the UI must remain responsive.
 
 The runner starts processes in the invoking buffer's directory so
-package-relative target shorthands keep their meaning.  The output buffer's
-~default-directory~ is set to the Buck2 project root so relative diagnostic
-paths resolve correctly, and ~next-error-last-buffer~ is set to the output
-buffer so ~next-error~ works from the invoking buffer too.
+package-relative target shorthands and relative arguments keep their meaning.
+Target resolution emits cell-qualified labels: root-cell packages use
+~//pkg:target~ and packages in other cells use ~cell//pkg:target~, so DWIM
+targets and completion candidates remain valid from nested package
+directories.  The output buffer's ~default-directory~ is set to the Buck2
+project root so relative diagnostic paths resolve correctly, and
+~next-error-last-buffer~ is set to the output buffer so ~next-error~ works
+from the invoking buffer too.
 
 * Compilation mode and diagnostics
 - ~buck2-compilation-mode~ derives from ~compilation-mode~.
@@ -131,6 +135,13 @@ buffer so ~next-error~ works from the invoking buffer too.
   a fallback. Labels in the current root cell are normalized to
   ~//pkg:target~; labels from other cells retain their ~cell//pkg:target~
   spelling.
+- Project-root discovery follows Buck2: use the outermost `.buckconfig' at or
+  above the file, stopping at the nearest `.buckroot' boundary.
+- Cell definitions are read from the project `.buckconfig`, `.buckconfig.local`,
+  and `.buckconfig.d` files in precedence order; `<file:...>` includes are not
+  followed for cells, matching Buck2.
+  The deepest configured cell root containing the file supplies the cell name,
+  and the package path is relative to that cell root.
 - Cache entries are keyed by project root and package/pattern scope and carry a
   timestamp; entries older than ~buck2-target-cache-ttl~ seconds are stale.
   Including the project root prevents candidates from another Buck2 project
@@ -143,8 +154,9 @@ buffer so ~next-error~ works from the invoking buffer too.
   whatever is already cached (or nil) rather than blocking. When results
   arrive, the cache is updated and completion is refreshed if the buffer,
   point, and target context are still active.
-- Candidates are ~//path/to/pkg:target~; ~:target~ shorthand is offered for
-  targets in the same package.
+- Candidates are cell-qualified labels: ~//path/to/pkg:target~ for the root
+  cell and ~cell//path/to/pkg:target~ for other cells. ~:target~ shorthand is
+  offered for targets in the same package.
 - Target prompts use ~completing-read-multiple~ with the same candidates. They
   start a fetch if needed and wait up to ~buck2-command-timeout~ seconds,
   falling back to stale cached data. Commas and whitespace separate multiple
@@ -197,8 +209,10 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 2. **Completion backend**: project/package-scoped ~buck2 targets~ with a TTL
    cache; cell-wide listing uses ~buck2 targets~ patterns rather than
    ~buck2 uquery~.
-3. **Target syntax**: ~//pkg:target~ and ~:target~ shorthand; cell-relative
-   (~//cell//pkg:target~) is deferred.
+3. **Target syntax**: ~//pkg:target~ for root-cell packages,
+   ~cell//pkg:target~ for other cells, and ~:target~ shorthand for the current
+   package. The current cell comes from the project cell configuration;
+   cell aliases and external cell configurations are not handled.
 4. **Starlark mode provenance**: adapt ~bazel.el~ and preserve its license
    headers.
 5. **Spacemacs distribution and dispatch**: a separate

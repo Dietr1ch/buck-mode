@@ -141,10 +141,10 @@ list after the executable.  Return the output buffer."
 Separate multiple targets with commas or whitespace."
   (let* ((default (ignore-errors (buck2-dwim-target)))
          (crm-separator buck2--target-separator)
-         (package (buck2--buffer-package-name))
-         (candidates (when package
+         (package-prefix (buck2--buffer-package-target))
+         (candidates (when package-prefix
                        (condition-case nil
-                           (buck2--target-prompt-candidates package)
+                           (buck2--target-prompt-candidates package-prefix)
                          (error nil))))
          (prompt (if default
                      (format "Target(s) (default %s): " default)
