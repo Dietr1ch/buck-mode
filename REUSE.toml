@@ -5,8 +5,6 @@ version = 1
 
 [[annotations]]
 path = [
-  "README.org",
-  "DESIGN.org",
   ".envrc",
   ".gitignore",
   "devenv.yaml",

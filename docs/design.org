@@ -1,18 +1,20 @@
-#+title: buck-mode design decisions
+#+title: buck-mode design
+# SPDX-FileCopyrightText: 2026 Dietrich Daroch
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#+filetags: :doc:design:
 
-This file records the implementation decisions behind the requirements in
-[[file:README.org][README.org]]. The settled decisions are also summarized in the
-README; this document adds the concrete module boundaries and process/runner
-choices needed to start coding.
+This file records the architecture and implementation decisions behind the
+requirements in [[file:requirements.org][requirements.org]]. It describes the
+intended design; see [[file:status.org][status.org]] for what is currently
+implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
 
 * Scope
-
 - Core Emacs package: =buck2-mode.el=, =buck2-starlark-mode.el=,
   =buck2-commands.el=, and =buck2-targets.el=.
 - Spacemacs layer: thin integration in =spacemacs/buck-mode/=. It declares the
   local package, sets defaults, installs leader keys/labels, and owns the
   optional LSP wiring.
-- No Windows/Mac support and no BXL authoring support.
+- No Windows/macOS support and no BXL authoring support.
 - Runtime requirements are Emacs 30.1+ and ~buck2~ on ~$PATH~. No separate
   Starlark language server is required: LSP uses the built-in ~buck2 lsp~.
 - License: original code is AGPL-3.0-or-later; ~buck2-starlark-mode.el~
@@ -22,7 +24,6 @@ choices needed to start coding.
 * Module boundaries
 
 ** =buck2-starlark-mode.el=
-
 - Major mode derived from ~prog-mode~.
 - Owns syntax highlighting, indentation, and file detection (=BUCK=, =TARGETS=,
   =*.buck=, =*.bzl=, =*.star=, and first-line Starlark shebang/modeline
@@ -32,7 +33,6 @@ choices needed to start coding.
   original copyright and license headers are preserved.
 
 ** =buck2-mode.el=
-
 - Defines the ~buck2~ customization group and the ~buck2-mode~ minor mode.
 - Provides the command keymap, including the customizable
   ~buck2-keymap-prefix~ (default ~C-c b~).
@@ -43,19 +43,20 @@ choices needed to start coding.
   commands” acceptance criterion. Users can still remove that hook to keep the
   two modes independent.
 - Remains usable without Spacemacs.
+- Chosen as a minor mode rather than a derived major mode so it composes with
+  ~buck2-starlark-mode~ and with plain ~python-mode~.
 
 ** =buck2-commands.el=
-
 - Owns interactive commands (~buck2-build~, ~buck2-test~, ~buck2-run~,
   ~buck2-query~, ~buck2-targets~, ~buck2-clean~, ~buck2-kill~,
   ~buck2-last-command~) and the compilation buffer/mode.
 - Owns prefix-argument prompting, region target extraction, last-command
-  tracking, and the custom process runner.
+  tracking, the custom process runner, diagnostic regexp registration, and
+  test-result faces.
 - Calls into =buck2-targets.el= for target completion and into DWIM helpers for
   default targets.
 
 ** =buck2-targets.el=
-
 - Owns target discovery, the per-package cache, the private async fetch helper,
   completion-at-point candidates, and DWIM target resolution.
 - The private helper performs the ~buck2~ invocation, parsing, caching, and
@@ -64,15 +65,12 @@ choices needed to start coding.
   buffer.
 
 * Loading order
-
-=buck2-mode.el= is the entry point.  It requires =buck2-starlark-mode=,
-defines customization, keymaps, and the minor mode, then loads
-=buck2-commands=; =buck2-commands= requires =buck2-targets=.  The command
-module refers to the customization variables through =defvar= declarations to
-avoid a require cycle.
+=buck2-mode.el= is the entry point. It requires =buck2-starlark-mode=, defines
+customization, keymaps, and the minor mode, then loads =buck2-commands=;
+=buck2-commands= requires =buck2-targets=. The command module refers to the
+customization variables through =defvar= declarations to avoid a require cycle.
 
 * Command and prefix semantics
-
 - ~C-u~ on ~buck2-build~, ~buck2-test~, and ~buck2-run~ prompts for targets and
   then extra Buck2 flags.
 - ~C-u~ on ~buck2-query~, ~buck2-clean~, and ~buck2-kill~ prompts for extra
@@ -85,7 +83,6 @@ avoid a require cycle.
   list before execution; no user text is interpolated into a shell command.
 
 * Process execution and output buffers
-
 ~compilation-start~ only accepts a shell command string and starts a shell. That
 conflicts with the requirement to use ~make-process~/~start-process~ with
 argument lists. Therefore:
@@ -109,7 +106,6 @@ paths resolve correctly, and ~next-error-last-buffer~ is set to the output
 buffer so ~next-error~ works from the invoking buffer too.
 
 * Compilation mode and diagnostics
-
 - ~buck2-compilation-mode~ derives from ~compilation-mode~.
 - A dedicated =buck2= entry in ~compilation-error-regexp-alist-alist~ matches
   =--> path:line:col= lines (with an optional timestamp prefix) and resolves
@@ -124,7 +120,6 @@ buffer so ~next-error~ works from the invoking buffer too.
 - Non-zero exit codes show output and status without raising an Elisp error.
 
 * Target discovery, completion, and DWIM
-
 - The private helper invokes ~buck2 targets~ for a package/pattern (and
   ~buck2 uquery~ only for cell-wide queries when needed), preferring a stable
   machine-readable output form such as ~--json-lines~ when the installed
@@ -148,7 +143,6 @@ finally a clear ~user-error~. Region targets are parsed from target literals;
 prefix-arg prompting uses completion from =buck2-targets.el=.
 
 * LSP
-
 - LSP is optional and lives in the Spacemacs layer.
 - When the Spacemacs ~lsp~ layer is enabled, =config.el= registers ~buck2 lsp~
   for ~buck2-starlark-mode~ and activates it, using ~buck2-executable~.
@@ -159,7 +153,6 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 - ~buck-mode-enable-lsp~ (default ~t~) controls this wiring.
 
 * Spacemacs layer
-
 - Directory: =spacemacs/buck-mode/= with =packages.el=, =config.el=, =funcs.el=,
   =keybindings.el=, and =readme.org=.
 - =packages.el= declares ~buck2-mode~ with a local recipe and documents
@@ -176,38 +169,24 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
   variables.
 - The layer does not duplicate command, process, target, or completion logic.
 
-* Testing
+* Settled decisions
+1. **Mode composition**: ~buck2-mode~ is a minor mode layered on
+   ~buck2-starlark-mode~; this composes with Starlark or Python major modes.
+2. **Completion backend**: per-package ~buck2 targets~ with a TTL cache;
+   ~buck2 uquery~ only for cell-wide queries.
+3. **Target syntax**: ~//pkg:target~ and ~:target~ shorthand; cell-relative
+   (~//cell//pkg:target~) is deferred.
+4. **Starlark mode provenance**: adapt ~bazel.el~ and preserve its license
+   headers.
+5. **Spacemacs dispatch**: both leader keys and the ~transient~ dispatch menu.
+6. **LSP**: optional Spacemacs ~lsp~-layer integration using only ~buck2 lsp~;
+   no separate Starlark language server is required.
+7. **Prefix-arg semantics**: as specified in R2; uppercase leader keys are the
+   explicit target-prompt path.
+8. **Target command split**: a private helper owns discovery/caching; the
+   public ~buck2-targets~ command lists targets and completion reuses the helper.
 
-- ERT tests live in =test/= and run with batch Emacs (~emacs --batch -Q~).
-- A fake ~buck2~ script is used through a temporary ~buck2-executable~ override so
-  tests do not require a real Buck2 project for parsing, DWIM, completion, and
-  command-argument tests.
-- Tests cover target parsing, DWIM resolution, completion candidates,
-  prefix/region behavior, process argument construction (no shell string),
-  buffer selection/naming for concurrent invocations, diagnostic
-  regexp/~next-error~ navigation, and test-result highlighting.
-- Source files must byte-compile without warnings and pass ~package-lint~.
-- The =Justfile= provides the standard flows: ~just test~, ~just compile~,
-  ~just lint~, ~just reuse~, ~just check~, ~just autoloads~, and ~just clean~.
-
-* Development environment
-
-- ~devenv.nix~ provides ~buck2~, ~just~, ~reuse~, ~git~,
-  ~emacs-lsp-booster~, and the ~emacs~/~emacsclient~ wrappers, backed by an
-  Emacs with ~package-lint~.
-- The ~emacs~/~emacsclient~ wrappers run with a project-local ~$HOME~ and XDG
-  tree under =.devenv/emacs/home=, clear ~NIX_PROFILES~, and unset
-  ~EMACSLOADPATH~/~EMACSNATIVELOADPATH~. This keeps Emacs isolated from the
-  user's Chemacs/Spacemacs environment; git and other dev-shell tools keep the
-  user's home. Additional Emacs packages can be installed into the isolated
-  home for testing.
-- Batch invocations use ~emacs --batch -Q~ to avoid loading any project-local
-  init file.
-
-* Deferred items
-
-- Cell-relative target syntax (~//cell//pkg:target~).
-- Optional linting/formatting via ~starlark-rust~ (not needed for the required
-  feature set).
-- Any BXL authoring support.
-- Windows/Mac support.
+* Testing and development
+Testing and verification practices, the development shell, and the Justfile
+command reference are in [[file:development.org][development.org]]. Deferred
+items are tracked in [[file:roadmap.org][roadmap.org]].

@@ -1,0 +1,75 @@
+#+title: buck-mode development
+# SPDX-FileCopyrightText: 2026 Dietrich Daroch
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#+filetags: :doc:development:
+
+This file documents the development environment, command line workflows, and
+testing conventions. Current verification results are in [[file:status.org][status]].
+
+* Development environment
+The repository uses ~devenv~ (=devenv.nix=). Enter the dev shell with
+~devenv shell~ (or through ~.envrc~ if direnv is enabled).
+
+- The shell provides ~buck2~, ~just~, ~reuse~, ~git~, and
+  ~emacs-lsp-booster~.
+- The ~emacs~ and ~emacsclient~ commands are wrappers that run Emacs with a
+  project-local ~$HOME~ and XDG tree under =.devenv/emacs/home=, clear
+  ~NIX_PROFILES~, and unset ~EMACSLOADPATH~/~EMACSNATIVELOADPATH~. This keeps
+  Emacs isolated from the user's Chemacs/Spacemacs configuration, packages, and
+  site-lisp. Git and other dev-shell tools keep the user's home.
+- The wrapped Emacs is built with ~emacsWithPackages~ and includes
+  ~package-lint~ for ~just lint~.
+- Batch invocations use ~emacs --batch -Q~ to avoid loading any project-local
+  init file. A stock Spacemacs used to test the layer can be installed under
+  the project-local Emacs home without touching the user's own setup.
+
+* Commands
+The =Justfile= is the command reference:
+
+| Command          | Purpose                                             |
+|------------------+-----------------------------------------------------|
+| ~just~           | List available recipes                              |
+| ~just test~      | Run the ERT test suite                              |
+| ~just compile~   | Byte-compile sources and tests; warnings are errors |
+| ~just lint~      | Run ~package-lint~; warnings are errors             |
+| ~just reuse~     | Run ~reuse lint~ for SPDX/REUSE compliance          |
+| ~just check~     | Run ~compile~, ~lint~, ~reuse~, and ~test~          |
+| ~just ci~        | Alias for ~check~                                   |
+| ~just autoloads~ | Generate ~buck2-mode-autoloads.el~ (ignored by git) |
+| ~just clean~     | Remove generated =.elc= and autoloads files         |
+
+Recipes expect the devenv shell's ~emacs~ and ~reuse~ commands. Outside the
+dev shell, ~just test~ and ~just compile~ still work with a suitable system
+Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
+
+* Testing
+- ERT tests live in =test/buck2-test.el= and run with batch Emacs
+  (~emacs --batch -Q~).
+- A fake ~buck2~ executable is supplied through a temporary ~buck2-executable~
+  override, so tests do not require a real Buck2 project for parsing, DWIM,
+  completion, and command-argument tests. Some tests also use a fake script
+  with predetermined output to exercise compilation navigation.
+- Tests currently cover:
+  - Starlark mode activation, font-lock, and indentation.
+  - DWIM target resolution and region target extraction.
+  - Command argument construction, =C-u= prompts, =buck2-run= program
+    arguments, =buck2-query=, and =buck2-last-command=.
+  - Shell-free argument passing, process output buffers, and concurrent
+    invocations.
+  - Diagnostic regexp registration, ~next-error~ navigation, and compilation
+    result highlighting.
+- Real ~buck2~ output should be sampled when changing diagnostic parsing or
+  result highlighting; the Buck2 CLI output format is the source of truth.
+- Add or adjust tests with every behavior change. Keep the suite runnable with
+  ~just test~ and keep it green before moving on.
+
+* Verification
+- ~just check~ is the expected pre-commit gate.
+- Source files must byte-compile without warnings (enforced by
+  ~byte-compile-error-on-warn~ in ~just compile~).
+- Package files must pass ~package-lint~; warnings fail ~just lint~.
+- SPDX headers and license metadata must pass ~just reuse~. Source files carry
+  SPDX tags; files without comment headers are covered by =REUSE.toml=.
+- When adding a new documented file, give it an SPDX header or add it to
+  =REUSE.toml=, and keep [[file:status.org][status]] and
+  [[file:roadmap.org][roadmap]] up to date.
