@@ -30,7 +30,7 @@ easy to specify.
 6. =README.org= — install, keybindings, customization variables.
 7. =buck2-mode-autoloads.el= (generated) — or a note in README on how to generate.
 8. =spacemacs/buck-mode/= — Spacemacs layer (~packages.el=, =config.el=, =funcs.el=, =keybindings.el=, =readme.org=) providing zero-config integration, leader-key bindings, ~which-key~ labels, and a dispatch menu.
-9. =DESIGN.md= — settled design decisions and rationale.
+9. =DESIGN.org= — settled design decisions and rationale.
 
 * Functional requirements
 
@@ -66,8 +66,8 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
 - All commands respect a customizable ~buck2-executable~ (default ~"buck2"~) and ~buck2-extra-args~ (list, default ~nil~).
 
 ** R3. Output buffers
-- Each invocation runs in its own buffer via ~compilation-start~, with a derived mode ~buck2-compilation-mode~ (child of ~compilation-mode~).
-- Buffer names: ~*buck2-build*~, ~*buck2-test*~, ~*buck2-run*~, ~*buck2-query*~, ~*buck2-clean*~, ~*buck2-kill*~, and ~*buck2-targets*~ for the listing command. Multiple concurrent invocations of the same kind get ~*buck2-test*<2>~, etc. (default ~compilation-start~ behavior is fine).
+- Each invocation runs in its own buffer with a derived mode ~buck2-compilation-mode~ (child of ~compilation-mode~), using a ~make-process~ runner with argument lists. Do not use ~compilation-start~'s command-string interface: it starts a shell, which the technical constraints forbid; use ~compilation-mode~'s error parsing and navigation instead.
+- Buffer names: ~*buck2-build*~, ~*buck2-test*~, ~*buck2-run*~, ~*buck2-query*~, ~*buck2-clean*~, ~*buck2-kill*~, and ~*buck2-targets*~ for the listing command. Multiple concurrent invocations of the same kind get ~*buck2-test*<2>~, etc. (uniquify names with ~<2>~, ~<3>~, ... like ~generate-new-buffer~).
 - ~buck2-compilation-mode~ must:
   - Parse ~buck2~ error output into clickable file:line:col links (match =error:=/=warning:= lines and =--> path:line:col= format from buck2 diagnostics).
   - Enable ~next-error~/~previous-error~ navigation.
@@ -219,7 +219,7 @@ without touching the user's own setup. Batch runs should still use
 
 * Hand-off notes for the agent
 
-- Start by recording the settled decisions above in ~DESIGN.md~.
+- The settled decisions and module/process design are recorded in =DESIGN.org=; keep it in sync with the implementation.
 - Use the devenv shell's isolated ~emacs~ for batch tests and interactive
   development; it keeps Emacs state under ~.devenv/emacs/home~ and clears the
   user's Nix Emacs profile load path.

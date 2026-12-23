@@ -1,0 +1,191 @@
+#+title: buck-mode design decisions
+
+This file records the implementation decisions behind the requirements in
+[[file:README.org][README.org]]. The settled decisions are also summarized in the
+README; this document adds the concrete module boundaries and process/runner
+choices needed to start coding.
+
+* Scope
+
+- Core Emacs package: =buck2-mode.el=, =buck2-starlark-mode.el=,
+  =buck2-commands.el=, and =buck2-targets.el=.
+- Spacemacs layer: thin integration in =spacemacs/buck-mode/=. It declares the
+  local package, sets defaults, installs leader keys/labels, and owns the
+  optional LSP wiring.
+- No Windows/Mac support and no BXL authoring support.
+- Runtime requirements are Emacs 30.1+ and ~buck2~ on ~$PATH~. No separate
+  Starlark language server is required: LSP uses the built-in ~buck2 lsp~.
+
+* Module boundaries
+
+** =buck2-starlark-mode.el=
+
+- Major mode derived from ~prog-mode~.
+- Owns syntax highlighting, indentation, and file detection (=BUCK=, =TARGETS=,
+  =*.buck=, =*.bzl=, =*.star=, and first-line Starlark shebang/modeline
+  markers).
+- Does not define Buck2 commands, target discovery, or LSP.
+- Based on vendored/adapted =bazel.el= from =bazelbuild/emacs-bazel-mode=;
+  original copyright and license headers are preserved.
+
+** =buck2-mode.el=
+
+- Defines the ~buck2~ customization group and the ~buck2-mode~ minor mode.
+- Provides the command keymap, including the customizable
+  ~buck2-keymap-prefix~ (default ~C-c b~).
+- Autoloads the user-facing commands and registers ~buck2-starlark-mode~ for
+  Buck2/Starlark files.
+- Enables ~buck2-mode~ automatically in ~buck2-starlark-mode~ buffers so
+  opening a =BUCK= file satisfies the “Starlark highlighting plus Buck2
+  commands” acceptance criterion. Users can still remove that hook to keep the
+  two modes independent.
+- Remains usable without Spacemacs.
+
+** =buck2-commands.el=
+
+- Owns interactive commands (~buck2-build~, ~buck2-test~, ~buck2-run~,
+  ~buck2-query~, ~buck2-targets~, ~buck2-clean~, ~buck2-kill~,
+  ~buck2-last-command~) and the compilation buffer/mode.
+- Owns prefix-argument prompting, region target extraction, last-command
+  tracking, and the custom process runner.
+- Calls into =buck2-targets.el= for target completion and into DWIM helpers for
+  default targets.
+
+** =buck2-targets.el=
+
+- Owns target discovery, the per-package cache, the private async fetch helper,
+  completion-at-point candidates, and DWIM target resolution.
+- The public ~buck2-targets~ command is a thin interactive listing wrapper; the
+  private helper performs the ~buck2~ invocation, parsing, caching, and async
+  process handling.
+
+* Command and prefix semantics
+
+- ~C-u~ on ~buck2-build~, ~buck2-test~, and ~buck2-run~ prompts for targets and
+  then extra Buck2 flags.
+- ~C-u~ on ~buck2-query~, ~buck2-clean~, and ~buck2-kill~ prompts for extra
+  flags (query always prompts for its expression).
+- ~buck2-targets~ uses prefix/region to choose a package or pattern.
+- Without a prefix arg, DWIM/region behavior from R5 applies.
+- Uppercase Spacemacs bindings are the explicit target-prompt path; they reuse
+  the same core commands.
+- Extra flags are entered as shell-like text but are parsed into an argument
+  list before execution; no user text is interpolated into a shell command.
+
+* Process execution and output buffers
+
+~compilation-start~ only accepts a shell command string and starts a shell. That
+conflicts with the requirement to use ~make-process~/~start-process~ with
+argument lists. Therefore:
+
+- All Buck2 invocations go through one private runner built on ~make-process~
+  with an explicit =:command= list (executable + arguments).
+- Each invocation creates a unique =*buck2-KIND*= buffer, enables
+  ~buck2-compilation-mode~ (derived from ~compilation-mode~), inserts process
+  output, and records the process on the buffer.
+- ~next-error~/~previous-error~ work through ~compilation-mode~'s error regexp
+  machinery in that buffer; setting up the buffer does not require
+  ~compilation-start~.
+- Process sentinels insert final output and mark the buffer finished; exit
+  status is shown in the mode line rather than signalled as an Elisp error.
+- Processes run asynchronously; the UI must remain responsive.
+
+The command runner should resolve the Buck2 project root (for example with
+~buck2 root~, cached per directory) and set the output buffer's
+~default-directory~/compilation directory there so relative diagnostic paths
+resolve correctly.
+
+* Compilation mode and diagnostics
+
+- ~buck2-compilation-mode~ derives from ~compilation-mode~.
+- Error/warning locations cover Buck2's =error:=/=warning:= lines and
+  =--> path:line:col= diagnostic lines. Regexes will be validated against real
+  ~buck2 build~ output during M2.
+- Test result lines containing =PASS=, =FAIL=, and =SKIP= are highlighted
+  distinctly via font-lock rules.
+- Non-zero exit codes show output and status without raising an Elisp error.
+
+* Target discovery, completion, and DWIM
+
+- The private helper invokes ~buck2 targets~ for a package/pattern (and
+  ~buck2 uquery~ only for cell-wide queries when needed), preferring a stable
+  machine-readable output form such as ~--json-lines~ when the installed
+  ~buck2~ supports it.
+- Cache entries are keyed by package and carry a timestamp; entries older than
+  ~buck2-target-cache-ttl~ seconds are stale.
+- Completion is async-safe: stale data starts a process and returns whatever
+  is already cached (or nil) rather than blocking; results refresh the cache
+  and make candidates available to the next completion attempt.
+- A synchronous fallback may use the short timeout
+  (~buck2-command-timeout~) but must never block for long.
+- Candidates are ~//path/to/pkg:target~; ~:target~ shorthand is offered in the
+  same package.
+- Interactive ~buck2-targets~ lists targets for the current package by default;
+  prefix/region selects another package or pattern. It reuses the private
+  helper.
+
+DWIM target resolution follows R5 exactly: enclosing rule ~name~ attribute,
+then ~//<pkg>:~ for a ~BUCK~ buffer, then the nearest ancestor =BUCK= file, and
+finally a clear ~user-error~. Region targets are parsed from target literals;
+prefix-arg prompting uses completion from =buck2-targets.el=.
+
+* LSP
+
+- LSP is optional and lives in the Spacemacs layer.
+- When the Spacemacs ~lsp~ layer is enabled, =config.el= registers ~buck2 lsp~
+  for ~buck2-starlark-mode~ and activates it, using ~buck2-executable~.
+- No ~lsp-mode~, ~eglot~, ~starpls~, or ~starlark-rust~ dependency is declared
+  by the core package or the layer.
+- If the ~lsp~ layer is not enabled or ~buck2~ is missing, LSP setup is skipped
+  without breaking the rest of the layer.
+- ~buck-mode-enable-lsp~ (default ~t~) controls this wiring.
+
+* Spacemacs layer
+
+- Directory: =spacemacs/buck-mode/= with =packages.el=, =config.el=, =funcs.el=,
+  =keybindings.el=, and =readme.org=.
+- =packages.el= declares ~buck2-mode~ with a local recipe and documents
+  MELPA/git alternatives.
+- =config.el= auto-enables ~buck2-mode~ for BUCK/Starlark files, wires
+  compilation/error integration, defines layer variables, and performs the
+  optional LSP setup.
+- =funcs.el= holds thin explicit-target wrappers and the ~transient~ dispatch
+  menu.
+- =keybindings.el= installs local-leader bindings (default =,=),
+  ~which-key~ labels, and the configurable global prefix (default ~SPC B~).
+- ~buck-mode-enable-local-keys~, ~buck-mode-enable-global-keys~,
+  ~buck-mode-global-prefix~, and ~buck-mode-enable-lsp~ are the layer
+  variables.
+- The layer does not duplicate command, process, target, or completion logic.
+
+* Testing
+
+- ERT tests live in =test/= and run with batch Emacs (~emacs --batch -Q~).
+- A fake ~buck2~ script is used through a temporary ~exec-path~/override so
+  tests do not require a real Buck2 project for parsing, DWIM, completion, and
+  command-argument tests.
+- Tests cover target parsing, DWIM resolution, completion candidates, prefix/region
+  behavior, process argument construction (no shell string), and buffer
+  selection/naming for concurrent invocations.
+- Source files must byte-compile without warnings and pass ~package-lint~.
+
+* Development environment
+
+- ~devenv.nix~ provides ~buck2~, ~emacs~, ~emacsclient~, ~emacs-lsp-booster~,
+  and ~git~.
+- The ~emacs~/~emacsclient~ wrappers run with a project-local ~$HOME~ and XDG
+  tree under =.devenv/emacs/home=, clear ~NIX_PROFILES~, and unset
+  ~EMACSLOADPATH~/~EMACSNATIVELOADPATH~. This keeps Emacs isolated from the
+  user's Chemacs/Spacemacs environment; git and other dev-shell tools keep the
+  user's home. Additional Emacs packages can be installed into the isolated
+  home for testing.
+- Batch invocations use ~emacs --batch -Q~ to avoid loading any project-local
+  init file.
+
+* Deferred items
+
+- Cell-relative target syntax (~//cell//pkg:target~).
+- Optional linting/formatting via ~starlark-rust~ (not needed for the required
+  feature set).
+- Any BXL authoring support.
+- Windows/Mac support.
