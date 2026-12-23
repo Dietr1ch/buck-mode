@@ -150,45 +150,62 @@ list after the executable.  Return the output buffer."
   "Prompt for one or more Buck2 targets with package completion.
 KIND is `build', `test', or `run'; test prompts offer test targets.  The
 candidate list is package-wide rather than focused on the rule at point.
-Separate multiple targets with commas or whitespace."
+Build and test prompts include and default to the package target.  Separate
+multiple targets with commas or whitespace."
   (let* ((crm-separator buck--target-separator)
          (package-prefix (buck--buffer-package-target))
-         (candidates (when package-prefix
-                       (condition-case nil
-                           (buck--target-prompt-candidates
-                            package-prefix kind)
-                         (error nil))))
-         (input (completing-read-multiple "Target(s): " candidates)))
+         (default (and (memq kind '(build test)) package-prefix))
+         (candidates
+          (let ((candidates (when package-prefix
+                              (condition-case nil
+                                  (buck--target-prompt-candidates
+                                   package-prefix kind)
+                                (error nil)))))
+            (if (and package-prefix (memq kind '(build test)))
+                (cons package-prefix
+                      (seq-remove (lambda (candidate)
+                                    (equal candidate package-prefix))
+                                  candidates))
+              candidates)))
+         (prompt (if default
+                     (format "Target(s) (default %s): " default)
+                   "Target(s): "))
+         (input (completing-read-multiple
+                 prompt candidates nil nil nil nil default)))
     (or (seq-remove #'string-empty-p input)
         (user-error "No targets given"))))
 
 (defun buck--dwim-targets (&optional kind)
   "Return DWIM targets for the current buffer.
-Inside a rule, return its target.  In a BUCK file with no enclosing rule, use
-the package targets relevant to KIND: choose a single target directly, or
-prompt for target(s) when several exist.  Fall back to the package target if
-targets cannot be fetched.  Other buffers use the nearest package target."
+Inside a rule, return its target.  In a BUCK file with no enclosing rule,
+build and test use the package target (all targets or all tests).  Run uses
+the package's sole binary target, or prompts; other commands use the package
+targets relevant to KIND.  Other buffers use the nearest package target."
   (if-let* ((target (buck--rule-target-at-point)))
       (list target)
     (if (and buffer-file-name
              (buck--buck-file-p buffer-file-name))
-        (let* ((scope (buck--buffer-package-target))
-               (targets (and scope
-                             (ignore-errors
-                               (buck--target-prompt-targets scope kind)))))
-          (cond
-           ((= (length targets) 1) targets)
-           ((> (length targets) 1) (buck--read-targets kind))
-           (t (list (buck-dwim-target)))))
+        (if (memq kind '(build test))
+            (list (buck-dwim-target))
+          (let* ((scope (buck--buffer-package-target))
+                 (targets (and scope
+                               (ignore-errors
+                                 (buck--target-prompt-targets scope kind)))))
+            (cond
+             ((= (length targets) 1) targets)
+             ((or (eq kind 'run) (> (length targets) 1))
+              (buck--read-targets kind))
+             (t (list (buck-dwim-target))))))
       (list (buck-dwim-target)))))
 
 (defun buck--resolve-targets (prefix &optional kind)
   "Resolve targets for a build/test/run command.
 PREFIX is the raw prefix argument.  A prefix arg prompts for targets; a
 non-empty region supplies target literals; otherwise DWIM is used when
-`buck-dwim-enabled' is non-nil.  Off-target in a BUCK file, DWIM chooses a
-sole package target or prompts for target(s) when several exist.  KIND
-selects command-relevant prompt candidates."
+`buck-dwim-enabled' is non-nil.  Off-target in a BUCK file, build and test
+use the package target; run uses a sole binary target or prompts, and other
+commands choose a sole package target or prompt for target(s) when several
+exist.  KIND selects command-relevant prompt candidates."
   (cond
    (prefix
     (buck--read-targets kind))
@@ -219,8 +236,8 @@ EXTRA-FLAGS are prompted flags, POSITIONALS are the targets or expression.
   "Build Buck2 targets in a *buck-build* buffer.
 With PREFIX, prompt for package targets and extra Buck2 flags.  Otherwise use
 the active region or DWIM when `buck-dwim-enabled' is non-nil.  In a BUCK file
-with no rule at point, DWIM chooses the package's only target or prompts for
-target(s) when several exist."
+with no rule at point, DWIM uses the package target, which builds all targets
+in the package."
   (interactive "P")
   (let* ((targets (buck--resolve-targets prefix 'build))
          (extra (buck--maybe-read-extra-args prefix))
@@ -232,8 +249,8 @@ target(s) when several exist."
   "Test Buck2 targets in a *buck-test* buffer.
 With PREFIX, prompt for test targets and extra Buck2 flags.  Otherwise use the
 active region or DWIM when `buck-dwim-enabled' is non-nil.  In a BUCK file
-with no rule at point, DWIM chooses the package's only target or prompts for
-target(s) when several exist."
+with no rule at point, DWIM uses the package target, which tests all targets
+in the package."
   (interactive "P")
   (let* ((targets (buck--resolve-targets prefix 'test))
          (extra (buck--maybe-read-extra-args prefix))
@@ -246,8 +263,7 @@ target(s) when several exist."
 With PREFIX, prompt for a package target and extra Buck2 flags.  Always
 prompt for program arguments, which are passed after `--'.  Without PREFIX,
 use the active region or DWIM; in a BUCK file with no rule at point, DWIM
-chooses the package's only target or prompts for target(s) when several
-exist."
+uses the package's sole binary target or prompts for a target."
   (interactive "P")
   (let* ((target (buck--single-target prefix 'run))
          (extra (buck--maybe-read-extra-args prefix))

@@ -160,25 +160,30 @@ from the invoking buffer too.
   offered for targets in the same package.
 - Target prompts use ~completing-read-multiple~ with package-wide candidates.
   They start a fetch if needed and wait up to ~buck-command-timeout~ seconds,
-  falling back to stale cached data. Build and run prompts offer every target
-  in the package; test prompts filter to targets whose rule kind names a test
-  rule. Explicit prompt variants and prefix prompts do not use the rule at
-  point as a default. Commas and whitespace separate multiple targets.
+  falling back to stale cached data. Build prompts offer every target in the
+  package; test prompts filter to targets whose rule kind names a test rule,
+  and run prompts filter to binary rule kinds. Build and test prompts
+  also offer the package target itself, which selects all targets in the
+  package, and default to it even when target discovery fails. Explicit prompt
+  variants and prefix prompts do not default to the rule at point. Commas and
+  whitespace separate multiple targets.
 - Interactive ~buck-targets~ lists targets for the current package by default;
   prefix/region selects another package or pattern. It reuses the private
   helper, requests a fresh fetch, and stores enough state for
   ~buck-last-command~ to replay it.
 
 DWIM target resolution starts with the enclosing rule target. In a BUCK file
-with no enclosing rule, commands fetch the package's targets, filtered to
-test targets for test commands: a sole relevant target is selected directly,
-while multiple targets prompt for target(s) without extra flags; the package
-target is the fallback when discovery fails or finds none. Other buffers fall
-back to the nearest ancestor package target, and the absence of any =BUCK= file
-is a clear ~user-error~. The public ~buck-dwim-target~ helper remains a
-non-prompting single-target resolver; ~buck--dwim-targets~ adds the off-target
-prompt. Region targets are parsed from target literals; prefix-arg prompting
-uses package-wide completion from =buck-targets.el=.
+with no enclosing rule, build and test use the package target directly without
+prompting, selecting all targets or all tests in the package. Run fetches the
+package's targets filtered to binary rule kinds: a sole binary target is
+selected directly; otherwise it prompts for target(s) without extra flags.
+Other buffers fall back to the nearest ancestor package target, and the
+absence of any =BUCK= file is a clear ~user-error~. The public
+~buck-dwim-target~ helper remains a non-prompting single-target resolver;
+~buck--dwim-targets~ adds off-target package-target resolution for build/test
+and binary target selection for run.
+Region targets are parsed from target literals; prefix-arg prompting uses
+package-wide completion from =buck-targets.el=.
 
 * LSP
 - LSP is optional and lives in the Spacemacs layer.
@@ -229,11 +234,13 @@ uses package-wide completion from =buck-targets.el=.
    keys and the ~transient~ dispatch menu.
 6. **LSP**: optional Spacemacs ~lsp~-layer integration using only ~buck2 lsp~;
    no separate Starlark language server is required.
-7. **Prefix-arg semantics**: as specified in R2. Off-target DWIM target
-   selection prompts for targets without extra flags. The layer's explicit
-   prompt variants force target/expression prompts over the package's relevant
-   targets (not the rule at point) but bind ~buck--prompt-extra-flags~ to the
-   user's actual prefix, so extra flags are prompted only with ~C-u~.
+7. **Prefix-arg semantics**: as specified in R2. Off-target build and test DWIM
+   use the package target; off-target run selects a sole binary target or
+   prompts. Other target selection prompts without extra flags. The layer's
+   explicit prompt variants force target/expression prompts over the package's
+   relevant targets (not the rule at point), including the package target for
+   build and test, but bind ~buck--prompt-extra-flags~ to the user's actual
+   prefix, so extra flags are prompted only with ~C-u~.
 8. **Target command split**: a private helper owns discovery/caching; the
    public ~buck-targets~ command lists targets and completion reuses the helper.
 

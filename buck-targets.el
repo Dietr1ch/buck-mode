@@ -508,26 +508,43 @@ it.  Fall back to stale cached data, if any, when the timeout expires."
       (accept-process-output nil 0.05)))
   (buck--targets-cached scope))
 
+(defun buck--target-rule-name (rule-type)
+  "Return the rule name portion of RULE-TYPE."
+  (if (string-match "\\([^/:]+\\)\\'" rule-type)
+      (match-string 1 rule-type)
+    rule-type))
+
 (defun buck--target-test-rule-p (rule-type)
   "Return non-nil when RULE-TYPE names a test rule."
   (and (stringp rule-type)
-       (let ((name (if (string-match "\\([^/:]+\\)\\'" rule-type)
-                       (match-string 1 rule-type)
-                     rule-type)))
+       (let ((name (buck--target-rule-name rule-type)))
          (or (string-match-p "\\(?:^\\|[-_]\\)tests?\\'" name)
              (string-equal name "test_suite")))))
 
+(defun buck--target-binary-rule-p (rule-type)
+  "Return non-nil when RULE-TYPE names a binary rule."
+  (and (stringp rule-type)
+       (string-match-p
+        "\\(?:^\\|[-_]\\)\\(?:binary\\|bin\\)\\'"
+        (buck--target-rule-name rule-type))))
+
 (defun buck--filter-targets-for-kind (targets kinds kind)
   "Return package TARGETS relevant to command KIND.
-KINDS maps target labels to Buck2 rule types.  Build and run prompts list
-all package targets; test prompts list test rule types when type metadata
-is available."
-  (if (and (eq kind 'test) kinds
-           (not (zerop (hash-table-count kinds))))
-      (seq-filter (lambda (target)
-                    (buck--target-test-rule-p (gethash target kinds)))
-                  targets)
-    targets))
+KINDS maps target labels to Buck2 rule types.  Build prompts list all package
+targets; test prompts list test rule types, and run prompts list binary rule
+types, when type metadata is available."
+  (cond
+   ((and (eq kind 'test) kinds
+         (not (zerop (hash-table-count kinds))))
+    (seq-filter (lambda (target)
+                  (buck--target-test-rule-p (gethash target kinds)))
+                targets))
+   ((and (eq kind 'run) kinds
+         (not (zerop (hash-table-count kinds))))
+    (seq-filter (lambda (target)
+                  (buck--target-binary-rule-p (gethash target kinds)))
+                targets))
+   (t targets)))
 
 (defun buck--target-candidate-list (package-prefix targets)
   "Return completion candidates for PACKAGE-PREFIX from target labels TARGETS.
@@ -551,9 +568,13 @@ the same package."
 
 (defun buck--target-prompt-candidates (package-prefix &optional kind)
   "Return completion candidates for PACKAGE-PREFIX and command KIND.
-Fetch targets if needed."
-  (let ((targets (buck--target-prompt-targets package-prefix kind)))
-    (buck--target-candidate-list package-prefix targets)))
+Fetch targets if needed.  Build and test prompts include PACKAGE-PREFIX
+itself as the target that selects every target in the package."
+  (let* ((targets (buck--target-prompt-targets package-prefix kind))
+         (candidates (buck--target-candidate-list package-prefix targets)))
+    (if (memq kind '(build test))
+        (cons package-prefix candidates)
+      candidates)))
 
 (defun buck--target-list-open-p ()
   "Return non-nil if point is inside a target-label list attribute."

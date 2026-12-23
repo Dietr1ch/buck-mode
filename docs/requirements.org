@@ -66,10 +66,14 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   ~buck-clean~, and ~buck-kill~ prompt for extra flags. ~buck-targets~ uses
   its prefix arg and region to specify a package or pattern. Without a prefix
   arg, the DWIM/region rules in R5 apply. Target prompts list package targets
-  rather than the rule at point: build and run prompts list all package targets,
-  test prompts list test targets.
-- Off-target DWIM target selection (R5) prompts for targets without prompting
-  for extra flags. Extra flags are requested only with a prefix argument.
+  rather than the rule at point: build prompts list all package targets, test
+  prompts list test targets, and run prompts list binary targets. Build and
+  test prompts include the package target itself, which selects all targets in
+  the package, and default to it even if target discovery fails; run prompts
+  omit it.
+- Off-target build/test DWIM uses the package target directly (R5). Other
+  target prompts do not ask for extra flags; extra flags are requested only
+  with a prefix argument.
 - ~buck-run~ prompts for program args after =--=.
 - All commands respect a customizable ~buck-executable~ (default ~"buck2"~)
   and ~buck-extra-args~ (list, default ~nil~).
@@ -123,12 +127,13 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   1. If point is inside a ~name = "..."~ attribute of a rule, use
      the cell-qualified label ~//<pkg>:<that-name>~ in the root cell, or
      ~cell//<pkg>:<that-name>~ in another cell.
-  2. Otherwise, if buffer is a ~BUCK~ file, fetch the package's targets
-     (filtering to test targets for a test command). Use a sole target
-     directly; when several targets exist, prompt for target(s) using R4
-     completion without an extra-flags prompt. Fall back to the cell-qualified
-     package label (Buck2's implicit rule-name = dir name) if targets cannot be
-     fetched or none are found.
+  2. Otherwise, if buffer is a ~BUCK~ file:
+     - For build and test, use the cell-qualified package target directly
+       without prompting. This selects all targets or all tests in the package.
+     - For run, fetch the package's targets filtered to binary rule types: use
+       a sole binary target directly; otherwise prompt for target(s) using R4
+       completion without an extra-flags prompt. Do not fall back to the
+       package target.
   3. Otherwise, walk up from ~buffer-file-name~ to the nearest ancestor
      containing a ~BUCK~ file without leaving the current cell, and use that
      package's cell-qualified label.
@@ -141,9 +146,10 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 - With a region active: parse target literals out of the region text and use
   those.
 - With prefix arg on ~buck-build~, ~buck-test~, or ~buck-run~: prompt for
-  package targets using R4 completion (test targets for ~buck-test~), then for
-  extra buck2 flags (per R2). The prompt is package-wide and does not default
-  to the rule at point.
+  targets using R4 completion (test targets for ~buck-test~, binary targets for
+  ~buck-run~), then for extra buck2 flags (per R2). Build and test prompt
+  candidates also include the package target, which they use as the default;
+  run prompts omit it. Prompts do not default to the rule at point.
 
 ** R6. Customization
 Group ~buck~:
@@ -203,25 +209,27 @@ installs keys and labels.
   works). In ~buck-starlark-mode~ buffers (which include BUCK/Starlark files,
   where ~buck-mode~ is enabled automatically):
 
-| Key   | Command               | Behavior                                                                                         |
-|-------+-----------------------+--------------------------------------------------------------------------------------------------|
-| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.      |
-| ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s) with R4 completion; extra flags only with a prefix argument. |
-| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.       |
-| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s) with R4 completion; extra flags only with a prefix argument.    |
-| ~, r~ | ~buck-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                     |
-| ~, R~ | ~buck-run~ (prompt)   | Always prompt for a package target and program args; extra flags only with a prefix argument.    |
-| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                      |
-| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.       |
-| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                               |
-| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                           |
-| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                             |
-| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                      |
+| Key   | Command               | Behavior                                                                                                                        |
+|-------+-----------------------+---------------------------------------------------------------------------------------------------------------------------------|
+| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                     |
+| ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s), including the package target, with R4 completion; extra flags only with a prefix argument. |
+| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                      |
+| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s) and the package target with R4 completion; extra flags only with a prefix argument.            |
+| ~, r~ | ~buck-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                                                    |
+| ~, R~ | ~buck-run~ (prompt)   | Always prompt for a binary target and program args; extra flags only with a prefix argument.                                    |
+| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                                                     |
+| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.                                      |
+| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                                                              |
+| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                                                          |
+| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                                                            |
+| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                                                     |
 
 Explicit prompt variants (uppercase keys and dispatch menu entries) force the
 target or query prompt, but ask for extra Buck2 flags only when the user
 supplies a prefix argument. Target prompt variants list package targets rather
-than the rule at point; ~buck-test~ prompt variants list test targets.
+than the rule at point: build prompts list all package targets, test prompts
+list test targets, and run prompts list binary targets. Build and test prompt
+variants include and default to the package target.
 
 - Global leader: the ~SPC B~ prefix mirrors the same command keys from any
   buffer (for example ~SPC B b~ build, ~SPC B t~ test, ~SPC B r~ run,

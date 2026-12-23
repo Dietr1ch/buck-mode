@@ -18,8 +18,10 @@ in [[file:requirements.org][requirements]], planned order is in
   prompt completion are implemented.
 - M4 (DWIM resolution, region extraction, and prefix prompts) is complete;
   target prompts now use R4 completion over package targets (test targets for
-  test commands), DWIM targets are cell-aware, and off-target build/test/run
-  selects a sole relevant package target or prompts for target(s).
+  test commands, binary targets for run) and include the package target for
+  build/test; build/test prompts default to it. DWIM targets are cell-aware,
+  off-target build/test use the package target directly, and off-target run
+  selects a sole binary target or prompts.
 - M5 (tests and documentation) is complete: 31 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
@@ -76,12 +78,13 @@ in [[file:requirements.org][requirements]], planned order is in
   definitions from ~.buckconfig.d~ and ~.buckconfig.local~, and ~.buckroot~
   project-root boundaries. A real multi-cell sample was also checked for
   ~src//package:~ resolution from ~src/package~.
-- Off-target target-selection tests cover single-target auto-selection,
-  multi-target prompting, at-point precedence, and the absence of an
-  extra-flags prompt without a prefix argument.
-- Target-prompt tests cover package-wide candidate lists, the absence of an
-  at-point default, test-target filtering from Buck2 rule types, and command
-  wiring for build and test prefix prompts.
+- Off-target target-selection tests cover direct package-target use for build
+  and test, at-point precedence, and the absence of an extra-flags prompt.
+- Target-prompt tests cover package-wide candidate lists, package-target
+  inclusion and defaults including when discovery fails, test-target filtering
+  from Buck2 rule types, run binary-target filtering with single-binary
+  auto-selection and multi-target prompting, and command wiring for build and
+  test prefix prompts.
 - Version and prompt-control tests cover the source header, installed package
   metadata, library path, and fallback reporting from ~buck-mode-version~, and
   the fact that a prefix argument prompts for extra flags only when prompt

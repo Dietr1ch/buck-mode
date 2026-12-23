@@ -68,18 +68,20 @@ Commands are bound under ~C-c b~ by default:
 | ~C-c b k~ | ~buck-kill~         | Kill the Buck2 daemon                                  |
 | ~C-c b l~ | ~buck-last-command~ | Re-run the last invocation with the same arguments     |
 
-With ~C-u~, build, test, and run prompt for package targets (test targets for
-test) and then extra Buck2 flags; query, clean, and kill prompt for extra
-flags. Target prompts always list the package's targets rather than only the
-rule at point: build and run prompts list all package targets, while test
-prompts list test targets.
-Prompts have no at-point default. Build/test prompts accept multiple targets
-separated by commas or whitespace; run expects one. Without ~C-u~, build, test,
-and run use the active region or DWIM. In a BUCK file with no rule at point,
-DWIM fetches the package's targets (for a test command, only test targets): a
-single relevant target is used automatically, and several targets prompt for
-target(s) without asking for extra flags. If no targets can be fetched, the
-package target is used. In BUCK files,
+With ~C-u~, build, test, and run prompt for targets and then extra Buck2
+flags; query, clean, and kill prompt for extra flags. Target prompts always
+list package targets rather than only the rule at point: build prompts list all
+package targets, test prompts list test targets, and run prompts list binary
+targets. The package target itself (for example
+~src//demos/greeter:~) is offered and selects all targets in the package;
+build and test prompts use it as the default, even when target discovery
+fails; run prompts omit it. Prompts do not default to the rule at point.
+Build/test prompts accept multiple targets separated by commas or whitespace;
+run expects one. Without ~C-u~, build, test, and run use the active region or
+DWIM. In a BUCK file with no rule at point, build and test use the package
+target directly, without prompting: build builds every target, and test runs
+every test in the package. Run uses the package's sole binary target, or
+prompts for a binary target. In BUCK files,
 ~completion-at-point~ offers target labels inside target-label lists such as
 ~deps = [...]~. In multi-cell Buck2 repositories, targets use the containing
 cell prefix (for example ~src//package:target~), while root-cell packages keep
