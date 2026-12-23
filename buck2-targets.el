@@ -15,10 +15,10 @@
   "File names that identify a Buck2 package directory.")
 
 (defconst buck2--target-literal-regexp
-  (rx (or (seq (? (seq (+ (any "A-Za-z0-9_+-")) "//"))
-               "//" (* (any "A-Za-z0-9_./-")) ":"
-               (* (any "A-Za-z0-9_+.-")))
-          (seq ":" (+ (any "A-Za-z0-9_+.-")))))
+  (rx (or (seq (? (seq (+ (or word ?+ ?-)) "//"))
+               "//" (* (or word ?. ?/ ?-)) ":"
+               (* (or word ?+ ?. ?-)))
+          (seq ":" (+ (or word ?+ ?. ?-)))))
   "Regexp matching a Buck2 target literal.")
 
 (defun buck2--build-file-name-p (name)

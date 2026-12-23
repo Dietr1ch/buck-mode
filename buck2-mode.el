@@ -1,5 +1,6 @@
 ;;; buck2-mode.el --- Buck2 command support -*- lexical-binding: t; -*-
 
+;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
 ;; Version: 0.1.0
@@ -81,7 +82,7 @@ See `buck2-dwim-target' for the resolution rules."
              (not (equal buck2--installed-keymap-prefix
                          buck2-keymap-prefix)))
     (define-key buck2-mode-map
-      (kbd buck2--installed-keymap-prefix) nil))
+                (kbd buck2--installed-keymap-prefix) nil))
   (define-key buck2-mode-map (kbd buck2-keymap-prefix) buck2-command-map)
   (setq buck2--installed-keymap-prefix buck2-keymap-prefix))
 

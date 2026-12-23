@@ -15,10 +15,6 @@
 ;; See the License for the specific language governing permissions and
 ;; limitations under the License.
 
-;; Keywords: build tools, languages
-;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.1.0
-
 ;;; Commentary:
 
 ;; Major mode for editing Starlark and Buck2 build files.
@@ -79,21 +75,22 @@
      . font-lock-constant-face)
     ;; Numeric literals.
     (,(rx symbol-start
-          (or (seq "0" (any "xX") (+ xdigit))
-              (seq "0" (any "oO") (+ (any "0-7")))
-              (seq "0" (any "bB") (+ (any "01")))
+          (or (seq "0" (or ?x ?X) (+ xdigit))
+              (seq "0" (or ?o ?O)
+                   (+ (or ?0 ?1 ?2 ?3 ?4 ?5 ?6 ?7)))
+              (seq "0" (or ?b ?B) (+ (or ?0 ?1)))
               (seq (+ digit)
                    (? (seq "." (* digit)))
-                   (? (seq (any "eE") (? (any "+-")) (+ digit)))))
+                   (? (seq (or ?e ?E) (? (or ?+ ?-)) (+ digit)))))
           symbol-end)
      . font-lock-constant-face)
     ;; Function definitions.
     (,(rx line-start (* blank) "def" (+ blank)
-          (group (+ (any "A-Za-z0-9_")))
+          (group (+ word))
           symbol-end)
      1 font-lock-function-name-face)
     ;; Decorators.
-    (,(rx line-start (* blank) "@" (+ (any "A-Za-z0-9_.")))
+    (,(rx line-start (* blank) "@" (+ (or word ?.)))
      . font-lock-preprocessor-face))
   "Keywords, constants, numbers, functions, and decorators.")
 
