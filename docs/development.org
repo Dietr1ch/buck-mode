@@ -66,6 +66,8 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
     caching (including TTL expiry and forced refresh), async
     completion-at-point, target prompt candidates, and the ~buck2-targets~
     listing command.
+  - The ~buck2-version~ command and the prefix-argument control over extra-flag
+    prompting.
 - Real ~buck2~ output should be sampled when changing diagnostic parsing,
   result highlighting, or target discovery; the Buck2 CLI output format is the
   source of truth.

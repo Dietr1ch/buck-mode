@@ -6,7 +6,7 @@
 ;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.1.2
+;; Version: 0.1.3
 
 ;;; Commentary:
 
@@ -60,6 +60,35 @@ For example, this bounds target prompt completion when no cached targets
 are available."
   :type 'integer
   :group 'buck2)
+
+(defun buck2--library-version ()
+  "Return the version recorded for the loaded buck2-mode library."
+  (or (and (fboundp 'package-get-version)
+           (let ((buffer-file-name nil))
+             (ignore-errors (package-get-version))))
+      (when-let* ((file (locate-library "buck2-mode.el")))
+        (with-temp-buffer
+          (insert-file-contents file)
+          (goto-char (point-min))
+          (save-match-data
+            (when (re-search-forward
+                   "^;;+[ \t]*Version:[ \t]*\\([^ \t\n]+\\)" nil t)
+              (match-string 1)))))))
+
+;;;###autoload
+(defun buck2-version (&optional message)
+  "Return the version of `buck2-mode'.
+Interactively, or when MESSAGE is non-nil, display the version and the
+library file that provides it."
+  (interactive)
+  (let* ((version (buck2--library-version))
+         (library (or (symbol-file 'buck2-version 'defun)
+                      (locate-library "buck2-mode"))))
+    (when (or message (called-interactively-p 'interactive))
+      (message "buck2-mode %s%s"
+               (or version "version unknown")
+               (if library (format " (%s)" library) "")))
+    version))
 
 (defvar buck2-command-map
   (let ((map (make-sparse-keymap)))

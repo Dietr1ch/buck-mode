@@ -31,6 +31,12 @@ From a checkout:
 ~buck2-mode~ in those buffers. ~just autoloads~ can generate
 ~buck2-mode-autoloads.el~ for local package use.
 
+* Diagnostics
+
+~M-x buck2-version~ reports the loaded package version and the library file
+that provides it. This is useful when checking whether a package-manager
+update has taken effect.
+
 * Spacemacs
 
 The Spacemacs layer lives in its own repository:

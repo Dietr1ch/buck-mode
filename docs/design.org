@@ -226,10 +226,17 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 6. **LSP**: optional Spacemacs ~lsp~-layer integration using only ~buck2 lsp~;
    no separate Starlark language server is required.
 7. **Prefix-arg semantics**: as specified in R2. Off-target DWIM target
-   selection prompts for targets without extra flags; uppercase leader keys
-   remain explicit target-prompt paths and pass a synthetic prefix.
+   selection prompts for targets without extra flags. The layer's explicit
+   prompt variants force target/expression prompts but bind
+   ~buck2--prompt-extra-flags~ to the user's actual prefix, so extra flags are
+   prompted only with ~C-u~.
 8. **Target command split**: a private helper owns discovery/caching; the
    public ~buck2-targets~ command lists targets and completion reuses the helper.
+
+* Diagnostics
+- ~buck2-version~ reports the loaded package version and the library file that
+  provides it. It prefers package metadata and falls back to the =Version=
+  header of =buck2-mode.el=.
 
 * Testing and development
 Testing and verification practices, the development shell, and the Justfile

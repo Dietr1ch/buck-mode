@@ -147,6 +147,8 @@ Group ~buck2~:
 - ~buck2-target-cache-ttl~ (integer seconds, default 60)
 - ~buck2-command-timeout~ (integer seconds, default 5)
 - ~buck2-keymap-prefix~ (string, default ~"C-c b"~)
+- ~buck2-version~ (command) reports the loaded package version and the library
+  file that provides it.
 
 ** R7. Spacemacs layer
 Provide a Spacemacs layer in the separate =spacemacs-layer-buck= repository,
@@ -196,17 +198,21 @@ installs keys and labels.
 | Key   | Command                | Behavior                                                                                    |
 |-------+------------------------+---------------------------------------------------------------------------------------------|
 | ~, b~ | ~buck2-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags. |
-| ~, B~ | ~buck2-build~ (prompt) | Always prompt for target(s) with R4 completion and extra buck2 flags.                       |
+| ~, B~ | ~buck2-build~ (prompt) | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
 | ~, t~ | ~buck2-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.  |
-| ~, T~ | ~buck2-test~ (prompt)  | Always prompt for target(s) with R4 completion and extra buck2 flags.                       |
+| ~, T~ | ~buck2-test~ (prompt)  | Always prompt for target(s) with R4 completion; extra flags only with a prefix argument.    |
 | ~, r~ | ~buck2-run~            | Run DWIM target; prompts for program args after =--=; region/~C-u~ as above.                |
-| ~, R~ | ~buck2-run~ (prompt)   | Always prompt for target, buck2 flags, and program args after =--=.                         |
+| ~, R~ | ~buck2-run~ (prompt)   | Always prompt for target and program args; extra flags only with a prefix argument.         |
 | ~, q~ | ~buck2-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                 |
 | ~, d~ | ~buck2-targets~        | List targets in the current package; prefix/region can specify another package or pattern.  |
 | ~, c~ | ~buck2-clean~          | Run ~buck2 clean~.                                                                          |
 | ~, k~ | ~buck2-kill~           | Kill the buck2 daemon.                                                                      |
 | ~, l~ | ~buck2-last-command~   | Re-run the last buck2 invocation with the same args.                                        |
 | ~, ?~ | ~buck2-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                 |
+
+Explicit prompt variants (uppercase keys and dispatch menu entries) force the
+target or query prompt, but ask for extra Buck2 flags only when the user
+supplies a prefix argument.
 
 - Global leader: the ~SPC B~ prefix mirrors the same command keys from any
   buffer (for example ~SPC B b~ build, ~SPC B t~ test, ~SPC B r~ run,

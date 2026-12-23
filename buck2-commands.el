@@ -22,6 +22,11 @@
 (defvar buck2-extra-args)
 (defvar buck2-dwim-enabled)
 
+(defvar buck2--prompt-extra-flags t
+  "When non-nil, a prefix argument also prompts for extra Buck2 flags.
+The Spacemacs prompt variants bind this to the user's prefix argument so
+target-only prompts do not ask for flags.")
+
 (defvar-local buck2--process nil
   "The Buck2 process associated with the current output buffer.")
 
@@ -130,6 +135,11 @@ list after the executable.  Return the output buffer."
   "Prompt for extra Buck2 flags and return them as an argument list."
   (buck2--parse-args (read-string "Extra Buck2 flags: ")))
 
+(defun buck2--maybe-read-extra-args (prefix)
+  "Prompt for extra Buck2 flags when PREFIX and prompts are enabled."
+  (when (and prefix buck2--prompt-extra-flags)
+    (buck2--read-extra-args)))
+
 (defconst buck2--target-separator
   (propertize "[ \t,]+"
               'separator ","
@@ -214,7 +224,7 @@ with no rule at point, DWIM chooses the package's only target or prompts for
 target(s) when several exist."
   (interactive "P")
   (let* ((targets (buck2--resolve-targets prefix))
-         (extra (when prefix (buck2--read-extra-args)))
+         (extra (buck2--maybe-read-extra-args prefix))
          (args (buck2--command-args "build" extra targets)))
     (buck2--run "build" args)))
 
@@ -227,7 +237,7 @@ with no rule at point, DWIM chooses the package's only target or prompts for
 target(s) when several exist."
   (interactive "P")
   (let* ((targets (buck2--resolve-targets prefix))
-         (extra (when prefix (buck2--read-extra-args)))
+         (extra (buck2--maybe-read-extra-args prefix))
          (args (buck2--command-args "test" extra targets)))
     (buck2--run "test" args)))
 
@@ -240,7 +250,7 @@ active region or DWIM; in a BUCK file with no rule at point, DWIM chooses the
 package's only target or prompts for target(s) when several exist."
   (interactive "P")
   (let* ((target (buck2--single-target prefix))
-         (extra (when prefix (buck2--read-extra-args)))
+         (extra (buck2--maybe-read-extra-args prefix))
          (program-args (buck2--parse-args
                         (read-string "Program arguments after --: ")))
          (args (append (buck2--command-args "run" extra (list target))
@@ -257,7 +267,7 @@ flags."
   (let ((expression (read-string "Buck2 query expression: ")))
     (when (string-empty-p expression)
       (user-error "Query expression cannot be empty"))
-    (let* ((extra (when prefix (buck2--read-extra-args)))
+    (let* ((extra (buck2--maybe-read-extra-args prefix))
            (args (buck2--command-args "query" extra (list expression))))
       (buck2--run "query" args))))
 
@@ -335,7 +345,7 @@ With PREFIX, prompt for extra Buck2 flags."
   (interactive "P")
   (buck2--run "clean"
               (buck2--command-args "clean"
-                                   (when prefix (buck2--read-extra-args))
+                                   (buck2--maybe-read-extra-args prefix)
                                    nil)))
 
 ;;;###autoload
@@ -345,7 +355,7 @@ With PREFIX, prompt for extra Buck2 flags."
   (interactive "P")
   (buck2--run "kill"
               (buck2--command-args "kill"
-                                   (when prefix (buck2--read-extra-args))
+                                   (buck2--maybe-read-extra-args prefix)
                                    nil)))
 
 ;;;###autoload
