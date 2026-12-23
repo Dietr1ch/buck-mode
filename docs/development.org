@@ -61,9 +61,11 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
     result highlighting.
   - Target JSON-line/plain-label parsing, cell-qualified label generation and
     normalization, cell configuration sources and ~.buckroot~ project-root
-    detection, multi-cell DWIM/build targets, project-scoped caching (including
-    TTL expiry and forced refresh), async completion-at-point, target prompt
-    candidates, and the ~buck2-targets~ listing command.
+    detection, multi-cell DWIM/build targets, off-target target selection
+    (auto-selecting a sole target and prompting for several), project-scoped
+    caching (including TTL expiry and forced refresh), async
+    completion-at-point, target prompt candidates, and the ~buck2-targets~
+    listing command.
 - Real ~buck2~ output should be sampled when changing diagnostic parsing,
   result highlighting, or target discovery; the Buck2 CLI output format is the
   source of truth.

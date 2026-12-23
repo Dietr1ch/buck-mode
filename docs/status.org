@@ -17,8 +17,10 @@ in [[file:requirements.org][requirements]], planned order is in
   project/package cache, JSON-lines parsing, completion-at-point, and target
   prompt completion are implemented.
 - M4 (DWIM resolution, region extraction, and prefix prompts) is complete;
-  target prompts now use R4 completion, and DWIM targets are cell-aware.
-- M5 (tests and documentation) is complete: 26 ERT tests, byte-compile and
+  target prompts now use R4 completion, DWIM targets are cell-aware, and
+  off-target build/test/run selects a sole package target or prompts for
+  target(s).
+- M5 (tests and documentation) is complete: 27 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
   implemented in the separate =spacemacs-layer-buck= repository. The layer
@@ -28,23 +30,23 @@ in [[file:requirements.org][requirements]], planned order is in
 
 * Requirement status
 
-| Requirement           | Status      | Notes                                                                                                                                                           |
-|-----------------------+-------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| R1 Starlark editing   | Done        | Highlighting, indentation, and auto-detection are implemented; ~buck2-mode~ is enabled automatically in Starlark buffers.                                       |
-| R2 Command dispatch   | Done        | All eight commands are bound. =C-u=, region, program-argument, last-command, and target prompt completion behavior are implemented.                             |
-| R3 Output buffers     | Done        | Asynchronous =make-process= runner, unique buffers, Buck2 location parsing, =next-error= navigation, and test result highlighting.                              |
-| R4 Target completion  | Done        | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, project/package cache with TTL, and target prompt completion are implemented.      |
-| R5 DWIM resolution    | Done        | Rule-name, package, and ancestor resolution plus region parsing are implemented; prefix prompts use R4 completion.                                              |
-| R6 Customization      | Done        | All variables exist and are used; ~buck2-target-cache-ttl~ governs cache freshness and ~buck2-command-timeout~ bounds synchronous prompt fetches.               |
+| Requirement           | Status                           | Notes                                                                                                                                                                    |
+|-----------------------+----------------------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| R1 Starlark editing   | Done                             | Highlighting, indentation, and auto-detection are implemented; ~buck2-mode~ is enabled automatically in Starlark buffers.                                                |
+| R2 Command dispatch   | Done                             | All eight commands are bound. =C-u=, region, program-argument, last-command, and target prompt completion behavior are implemented.                                      |
+| R3 Output buffers     | Done                             | Asynchronous =make-process= runner, unique buffers, Buck2 location parsing, =next-error= navigation, and test result highlighting.                                       |
+| R4 Target completion  | Done                             | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, project/package cache with TTL, and target prompt completion are implemented.               |
+| R5 DWIM resolution    | Done                             | Rule-name, package, and ancestor resolution plus region parsing are implemented; prefix prompts use R4 completion.                                                       |
+| R6 Customization      | Done                             | All variables exist and are used; ~buck2-target-cache-ttl~ governs cache freshness and ~buck2-command-timeout~ bounds synchronous prompt fetches.                        |
 | R7 Spacemacs layer    | Implemented (live check pending) | Separate =spacemacs-layer-buck= repository with layer name =buck=, package recipe, local/global leader keys, =which-key= labels, dispatch menu, and optional LSP wiring. |
-| Technical constraints | Met         | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean. |
+| Technical constraints | Met                              | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean.          |
 
 * Acceptance criteria
 
 | # | Criterion                                                                   | Status                           |
 |---+-----------------------------------------------------------------------------+----------------------------------|
 | 1 | Opening a BUCK file activates Starlark highlighting and Buck2 commands      | Done                             |
-| 2 | =C-c b b= builds the cell-qualified DWIM target and shows its output        | Done                             |
+| 2 | =C-c b b= builds the at-point or off-target-selected cell-qualified target  | Done                             |
 | 3 | Target completion after =buck2 build =                                      | Done                             |
 | 4 | Failing build diagnostics are clickable and =next-error= navigates          | Done                             |
 | 5 | Concurrent =buck2 test= invocations get separate buffers                    | Done                             |
@@ -57,7 +59,7 @@ in [[file:requirements.org][requirements]], planned order is in
 
 - ~just check~ passes: ~just compile~ (byte-compile with warnings as errors),
   ~just lint~ (~package-lint~ with warnings as errors), ~just reuse~ (REUSE
-  lint), and ~just test~ (26 ERT tests).
+  lint), and ~just test~ (27 ERT tests).
 - Real ~buck2~ output has been sampled and checked manually for:
   - A parse failure with a =--> BUCK:4:1= location (clickable, =next-error=
     navigates correctly).
@@ -74,6 +76,9 @@ in [[file:requirements.org][requirements]], planned order is in
   definitions from ~.buckconfig.d~ and ~.buckconfig.local~, and ~.buckroot~
   project-root boundaries. A real multi-cell sample was also checked for
   ~src//package:~ resolution from ~src/package~.
+- Off-target target-selection tests cover single-target auto-selection,
+  multi-target prompting, at-point precedence, and the absence of an
+  extra-flags prompt without a prefix argument.
 - The separate layer's Emacs Lisp files byte-compile cleanly against Spacemacs
   core and ~lsp-mode~. Local/global keymaps, ~which-key~ label storage, prompt
   wrappers, the dispatch command, and LSP client registration and language-id

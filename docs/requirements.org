@@ -66,6 +66,8 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
   ~buck2-clean~, and ~buck2-kill~ prompt for extra flags. ~buck2-targets~ uses
   its prefix arg and region to specify a package or pattern. Without a prefix
   arg, the DWIM/region rules in R5 apply.
+- Off-target DWIM target selection (R5) prompts for targets without prompting
+  for extra flags. Extra flags are requested only with a prefix argument.
 - ~buck2-run~ prompts for program args after =--=.
 - All commands respect a customizable ~buck2-executable~ (default ~"buck2"~)
   and ~buck2-extra-args~ (list, default ~nil~).
@@ -113,16 +115,21 @@ Provide interactive commands, each bound in ~buck2-mode-map~:
   (~buck2-command-timeout~, default 5s).
 
 ** R5. DWIM target resolution
-- ~buck2-dwim-target~ function returns the best target for the current buffer:
+- Command-level DWIM target resolution for the current buffer:
   1. If point is inside a ~name = "..."~ attribute of a rule, use
      the cell-qualified label ~//<pkg>:<that-name>~ in the root cell, or
      ~cell//<pkg>:<that-name>~ in another cell.
-  2. Otherwise, if buffer is a ~BUCK~ file, use the cell-qualified package
-     label (Buck2's implicit rule-name = dir name).
+  2. Otherwise, if buffer is a ~BUCK~ file, fetch the package's targets. Use a
+     sole target directly; when several targets exist, prompt for target(s)
+     using R4 completion without an extra-flags prompt. Fall back to the
+     cell-qualified package label (Buck2's implicit rule-name = dir name) if
+     targets cannot be fetched or none are found.
   3. Otherwise, walk up from ~buffer-file-name~ to the nearest ancestor
      containing a ~BUCK~ file without leaving the current cell, and use that
      package's cell-qualified label.
   4. If no ~BUCK~ file is found, signal a user-error with a clear message.
+- The ~buck2-dwim-target~ function returns a single at-point or package target
+  without prompting; command resolution uses it as the fallback.
 - ~buck2-build~/~buck2-test~/~buck2-run~ with no prefix arg and no region: use
   the DWIM target, **but only when ~buck2-dwim-enabled~ is non-nil (default
   t)**.

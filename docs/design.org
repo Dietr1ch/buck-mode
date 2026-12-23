@@ -166,9 +166,14 @@ from the invoking buffer too.
   helper, requests a fresh fetch, and stores enough state for
   ~buck2-last-command~ to replay it.
 
-DWIM target resolution follows R5 exactly: enclosing rule ~name~ attribute,
-then ~//<pkg>:~ for a ~BUCK~ buffer, then the nearest ancestor =BUCK= file, and
-finally a clear ~user-error~. Region targets are parsed from target literals;
+DWIM target resolution starts with the enclosing rule target. In a BUCK file
+with no enclosing rule, commands fetch the package's targets: a sole target is
+selected directly, while multiple targets prompt for target(s) without extra
+flags; the package target is the fallback when discovery fails or finds none.
+Other buffers fall back to the nearest ancestor package target, and the absence
+of any =BUCK= file is a clear ~user-error~. The public ~buck2-dwim-target~
+helper remains a non-prompting single-target resolver; ~buck2--dwim-targets~
+adds the off-target prompt. Region targets are parsed from target literals;
 prefix-arg prompting uses completion from =buck2-targets.el=.
 
 * LSP
@@ -220,8 +225,9 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
    keys and the ~transient~ dispatch menu.
 6. **LSP**: optional Spacemacs ~lsp~-layer integration using only ~buck2 lsp~;
    no separate Starlark language server is required.
-7. **Prefix-arg semantics**: as specified in R2; uppercase leader keys are the
-   explicit target-prompt path.
+7. **Prefix-arg semantics**: as specified in R2. Off-target DWIM target
+   selection prompts for targets without extra flags; uppercase leader keys
+   remain explicit target-prompt paths and pass a synthetic prefix.
 8. **Target command split**: a private helper owns discovery/caching; the
    public ~buck2-targets~ command lists targets and completion reuses the helper.
 

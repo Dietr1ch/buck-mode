@@ -154,11 +154,32 @@ Separate multiple targets with commas or whitespace."
     (or (seq-remove #'string-empty-p input)
         (user-error "No targets given"))))
 
+(defun buck2--dwim-targets ()
+  "Return DWIM targets for the current buffer.
+Inside a rule, return its target.  In a BUCK file with no enclosing rule, use
+the package targets: choose a single target directly, or prompt for target(s)
+when several exist.  Fall back to the package target if targets cannot be
+fetched.  Other buffers use the nearest package target."
+  (if-let* ((target (buck2--rule-target-at-point)))
+      (list target)
+    (if (and buffer-file-name
+             (buck2--buck-file-p buffer-file-name))
+        (let* ((scope (buck2--buffer-package-target))
+               (targets (and scope
+                             (ignore-errors
+                               (buck2--fetch-targets-sync scope)))))
+          (cond
+           ((= (length targets) 1) targets)
+           ((> (length targets) 1) (buck2--read-targets))
+           (t (list (buck2-dwim-target)))))
+      (list (buck2-dwim-target)))))
+
 (defun buck2--resolve-targets (prefix)
   "Resolve targets for a build/test/run command.
 PREFIX is the raw prefix argument.  A prefix arg prompts for targets; a
 non-empty region supplies target literals; otherwise DWIM is used when
-`buck2-dwim-enabled' is non-nil."
+`buck2-dwim-enabled' is non-nil.  Off-target in a BUCK file, DWIM chooses a
+sole package target or prompts for target(s) when several exist."
   (cond
    (prefix
     (buck2--read-targets))
@@ -166,7 +187,7 @@ non-empty region supplies target literals; otherwise DWIM is used when
     (or (buck2--targets-in-region)
         (user-error "No Buck2 targets found in the region")))
    (buck2-dwim-enabled
-    (list (buck2-dwim-target)))
+    (buck2--dwim-targets))
    (t
     (buck2--read-targets))))
 
@@ -188,7 +209,9 @@ EXTRA-FLAGS are prompted flags, POSITIONALS are the targets or expression.
 (defun buck2-build (&optional prefix)
   "Build Buck2 targets in a *buck2-build* buffer.
 With PREFIX, prompt for targets and extra Buck2 flags.  Otherwise use the
-active region or the DWIM target when `buck2-dwim-enabled' is non-nil."
+active region or DWIM when `buck2-dwim-enabled' is non-nil.  In a BUCK file
+with no rule at point, DWIM chooses the package's only target or prompts for
+target(s) when several exist."
   (interactive "P")
   (let* ((targets (buck2--resolve-targets prefix))
          (extra (when prefix (buck2--read-extra-args)))
@@ -199,7 +222,9 @@ active region or the DWIM target when `buck2-dwim-enabled' is non-nil."
 (defun buck2-test (&optional prefix)
   "Test Buck2 targets in a *buck2-test* buffer.
 With PREFIX, prompt for targets and extra Buck2 flags.  Otherwise use the
-active region or the DWIM target when `buck2-dwim-enabled' is non-nil."
+active region or DWIM when `buck2-dwim-enabled' is non-nil.  In a BUCK file
+with no rule at point, DWIM chooses the package's only target or prompts for
+target(s) when several exist."
   (interactive "P")
   (let* ((targets (buck2--resolve-targets prefix))
          (extra (when prefix (buck2--read-extra-args)))
@@ -210,7 +235,9 @@ active region or the DWIM target when `buck2-dwim-enabled' is non-nil."
 (defun buck2-run (&optional prefix)
   "Run a Buck2 target in a *buck2-run* buffer.
 With PREFIX, prompt for the target and extra Buck2 flags.  Always prompt for
-program arguments, which are passed after `--'."
+program arguments, which are passed after `--'.  Without PREFIX, use the
+active region or DWIM; in a BUCK file with no rule at point, DWIM chooses the
+package's only target or prompts for target(s) when several exist."
   (interactive "P")
   (let* ((target (buck2--single-target prefix))
          (extra (when prefix (buck2--read-extra-args)))

@@ -85,6 +85,7 @@
      script
      (concat
       "#!/usr/bin/env bash\n"
+      "if [ \"$1\" = targets ]; then exit 0; fi\n"
       "for arg in \"$@\"; do printf '<%s>\\n' \"$arg\"; done\n"
       "sleep \"${BUCK2_TEST_SLEEP:-0}\"\n"
       "printf 'fake buck2 output\\n'\n"))
@@ -348,6 +349,51 @@ PACKAGE defaults to `root//foo'."
             (should (equal buck2--last-command
                            '("build" "build" "src//package:"))))
         (buck2-test--kill-buck2-buffers)))))
+
+(ert-deftest buck2-test-off-target-selection ()
+  (buck2-test--with-project
+    (buck2-test--with-file-buffer (expand-file-name "foo/BUCK" root)
+      (let ((buck2-dwim-enabled t))
+        (goto-char (point-min))
+        ;; A sole package target is selected without prompting.
+        (cl-letf (((symbol-function 'buck2--fetch-targets-sync)
+                   (lambda (_scope &optional _timeout)
+                     '("//foo:bar")))
+                  ((symbol-function 'buck2--read-targets)
+                   (lambda () (error "Target prompt should be skipped")))
+                  ((symbol-function 'buck2--read-extra-args)
+                   (lambda () (error "Extra flags must not be prompted")))
+                  ((symbol-function 'buck2--run)
+                   (lambda (kind args) (list kind args))))
+          (should (equal (buck2-build) '("build" ("build" "//foo:bar")))))
+        ;; Several targets prompt, still without an extra-flags prompt.
+        (cl-letf (((symbol-function 'buck2--fetch-targets-sync)
+                   (lambda (_scope &optional _timeout)
+                     '("//foo:bar" "//foo:baz")))
+                  ((symbol-function 'buck2--target-prompt-candidates)
+                   (lambda (_scope)
+                     '("//foo:bar" "//foo:baz" ":bar" ":baz")))
+                  ((symbol-function 'completing-read-multiple)
+                   (lambda (_prompt table &rest _)
+                     (should (member "//foo:bar" table))
+                     (should (member ":bar" table))
+                     (list "//foo:bar")))
+                  ((symbol-function 'buck2--read-extra-args)
+                   (lambda () (error "Extra flags must not be prompted")))
+                  ((symbol-function 'buck2--run)
+                   (lambda (kind args) (list kind args))))
+          (should (equal (buck2-build) '("build" ("build" "//foo:bar")))))
+        ;; At-point targets win and skip target discovery.
+        (goto-char (point-min))
+        (search-forward "hello")
+        (cl-letf (((symbol-function 'buck2--fetch-targets-sync)
+                   (lambda (&rest _) (error "Target discovery should be skipped")))
+                  ((symbol-function 'buck2--read-extra-args)
+                   (lambda () (error "Extra flags must not be prompted")))
+                  ((symbol-function 'buck2--run)
+                   (lambda (kind args) (list kind args))))
+          (should (equal (buck2-build)
+                         '("build" ("build" "//foo:hello")))))))))
 
 (ert-deftest buck2-test-concurrent-buffers ()
   (buck2-test--with-project

@@ -39,10 +39,11 @@ in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org]
 
 * Acceptance criteria
 1. Opening a ~BUCK~ file activates Starlark highlighting and Buck2 commands.
-2. ~C-c b b~ in a ~BUCK~ file with DWIM enabled runs ~buck2 build~ with the
-   cell-qualified target (for example ~//<pkg>:~ for the root cell or
-   ~src//<pkg>:~ for a package in the ~src~ cell) and shows output in
-   ~*buck2-build*~.
+2. ~C-c b b~ in a ~BUCK~ file with DWIM enabled builds the at-point target;
+   without a rule at point, it uses the package's only target or prompts for
+   target(s), then runs ~buck2 build~ with the cell-qualified target (for
+   example ~//<pkg>:~ for the root cell or ~src//<pkg>:~ for a package in the
+   ~src~ cell) and shows output in ~*buck2-build*~.
 3. Typing ~//~ after ~buck2 build ~ offers completion candidates from
    ~buck2 targets~.
 4. A failing build's error output is clickable and ~next-error~ jumps to the
@@ -68,8 +69,8 @@ in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org]
   with independent compilation buffer. Acceptance 1, 2, 5.
 - M2 :: ~buck2-compilation-mode~ error parsing + ~next-error~. Acceptance 4.
 - M3 :: target completion (R4). Acceptance 3.
-- M4 :: DWIM resolution (R5), region parsing, prefix-arg prompts. Acceptance 2
-  (full).
+- M4 :: DWIM resolution (R5), off-target target selection, region parsing,
+  prefix-arg prompts. Acceptance 2 (full).
 - M5 :: ERT tests, README, package-lint clean. Acceptance 6.
 - M6 :: Spacemacs layer in =spacemacs-layer-buck=: package/config/keybindings,
   ~which-key~ labels, transient dispatch menu, LSP integration, layer readme.
