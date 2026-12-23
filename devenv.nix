@@ -7,6 +7,11 @@ let
   # tools in the dev shell keep the user's HOME.
   emacs-home = "${config.env.DEVENV_ROOT}/.devenv/emacs/home";
 
+  # package-lint is a development-only Emacs package used by `just lint'.
+  emacs-with-packages =
+    (pkgs.emacsPackagesFor pkgs.emacs).emacsWithPackages
+      (epkgs: [ epkgs.package-lint ]);
+
   emacs-env = ''
     export HOME="${emacs-home}"
     export XDG_CONFIG_HOME="$HOME/.config"
@@ -26,7 +31,7 @@ let
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       ${emacs-env}
-      exec ${pkgs.emacs}/bin/emacs "$@"
+      exec ${emacs-with-packages}/bin/emacs "$@"
     '';
   };
 
@@ -35,7 +40,7 @@ let
     runtimeInputs = [ pkgs.coreutils ];
     text = ''
       ${emacs-env}
-      exec ${pkgs.emacs}/bin/emacsclient "$@"
+      exec ${emacs-with-packages}/bin/emacsclient "$@"
     '';
   };
 in

@@ -12,5 +12,6 @@
 
 # Emacs
 *.elc
+buck2-mode-autoloads.el
 #*#
 *~

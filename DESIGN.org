@@ -170,7 +170,7 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
 * Testing
 
 - ERT tests live in =test/= and run with batch Emacs (~emacs --batch -Q~).
-- A fake ~buck2~ script is used through a temporary ~exec-path~/override so
+- A fake ~buck2~ script is used through a temporary ~buck2-executable~ override so
   tests do not require a real Buck2 project for parsing, DWIM, completion, and
   command-argument tests.
 - Tests cover target parsing, DWIM resolution, completion candidates, prefix/region
