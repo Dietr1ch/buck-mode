@@ -31,6 +31,7 @@ easy to specify.
 7. =buck2-mode-autoloads.el= (generated) — or a note in README on how to generate.
 8. =spacemacs/buck-mode/= — Spacemacs layer (~packages.el=, =config.el=, =funcs.el=, =keybindings.el=, =readme.org=) providing zero-config integration, leader-key bindings, ~which-key~ labels, and a dispatch menu.
 9. =DESIGN.org= — settled design decisions and rationale.
+10. =Justfile= — documented development commands (test, compile, lint, check, autoloads, clean).
 
 * Functional requirements
 
@@ -173,7 +174,11 @@ clear the Nix Emacs profile load path, so the project's Emacs does not load the
 user's Chemacs/Spacemacs configuration, packages, or site-lisp. Any stock
 Spacemacs used to test the layer can be installed under that project-local home
 without touching the user's own setup. Batch runs should still use
-~emacs --batch -Q~. The shell also provides ~buck2~ and ~emacs-lsp-booster~.
+~emacs --batch -Q~. The shell also provides ~buck2~, ~just~, and
+~emacs-lsp-booster~; the isolated Emacs includes ~package-lint~ for ~just lint~.
+Use ~just test~, ~just compile~, ~just lint~, and ~just check~ for the usual
+flows. ~just autoloads~ generates ~buck2-mode-autoloads.el~ (ignored by git);
+package.el also generates autoloads during installation.
 
 * Acceptance criteria
 

@@ -177,11 +177,13 @@ prefix-arg prompting uses completion from =buck2-targets.el=.
   behavior, process argument construction (no shell string), and buffer
   selection/naming for concurrent invocations.
 - Source files must byte-compile without warnings and pass ~package-lint~.
+- The =Justfile= provides the standard flows: ~just test~, ~just compile~,
+  ~just lint~, ~just check~, ~just autoloads~, and ~just clean~.
 
 * Development environment
 
-- ~devenv.nix~ provides ~buck2~, ~emacs~, ~emacsclient~, ~emacs-lsp-booster~,
-  and ~git~.
+- ~devenv.nix~ provides ~buck2~, ~just~, ~git~, ~emacs-lsp-booster~, and the
+  ~emacs~/~emacsclient~ wrappers, backed by an Emacs with ~package-lint~.
 - The ~emacs~/~emacsclient~ wrappers run with a project-local ~$HOME~ and XDG
   tree under =.devenv/emacs/home=, clear ~NIX_PROFILES~, and unset
   ~EMACSLOADPATH~/~EMACSNATIVELOADPATH~. This keeps Emacs isolated from the

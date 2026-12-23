@@ -48,5 +48,6 @@ in
     pkgs.emacs-lsp-booster
 
     pkgs.buck2
+    pkgs.just
   ];
 }
