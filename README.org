@@ -12,8 +12,7 @@ are required at runtime.
 
 Core editing, command execution, diagnostic navigation, target completion,
 and the Spacemacs layer are implemented; optional LSP integration is available
-through the Spacemacs layer (live Spacemacs verification is still pending).
-See
+through the Spacemacs layer. See
 [[file:docs/status.org][current status]],
 [[file:docs/roadmap.org][roadmap]], and
 [[file:docs/requirements.org][requirements]].

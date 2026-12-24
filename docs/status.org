@@ -28,35 +28,34 @@ in [[file:requirements.org][requirements]], planned order is in
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
   implemented in the separate =spacemacs-layer-buck= repository. The layer
   files, package recipe, leader bindings, ~which-key~ labels, dispatch command,
-  and LSP wiring are in place; a full interactive Spacemacs session check is
-  still pending.
+  and LSP wiring are in place and verified in a live Spacemacs session.
 
 * Requirement status
 
-| Requirement           | Status                           | Notes                                                                                                                                                                                         |
-|-----------------------+----------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| R1 Starlark editing   | Done                             | Highlighting, indentation, and auto-detection are implemented; ~buck-mode~ is enabled automatically in Starlark buffers.                                                                      |
-| R2 Command dispatch   | Done                             | All eight commands are bound. =C-u=, region, program-argument, last-command, and target prompt completion behavior are implemented.                                                           |
-| R3 Output buffers     | Done                             | Asynchronous =make-process= runner, unique buffers, Buck2 location parsing, =next-error= navigation, and test result highlighting.                                                            |
-| R4 Target completion  | Done                             | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, on-demand target discovery, and target prompt completion are implemented.                                        |
-| R5 DWIM resolution    | Done                             | Rule-name, package, and ancestor resolution, off-target package target selection, and region parsing are implemented; prefix prompts use R4 completion.                                       |
-| R6 Customization      | Done                             | All variables exist and are used; ~buck-command-timeout~ bounds synchronous prompt fetches; ~buck-mode-version~ reports the source version, package-manager version when different, and file. |
-| R7 Spacemacs layer    | Implemented (live check pending) | Separate =spacemacs-layer-buck= repository with layer name =buck=, package recipe, local/global leader keys, =which-key= labels, dispatch menu, and optional LSP wiring.                      |
-| Technical constraints | Met                              | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean.                               |
+| Requirement           | Status | Notes                                                                                                                                                                                         |
+|-----------------------+--------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| R1 Starlark editing   | Done   | Highlighting, indentation, and auto-detection are implemented; ~buck-mode~ is enabled automatically in Starlark buffers.                                                                      |
+| R2 Command dispatch   | Done   | All eight commands are bound. =C-u=, region, program-argument, last-command, and target prompt completion behavior are implemented.                                                           |
+| R3 Output buffers     | Done   | Asynchronous =make-process= runner, unique buffers, Buck2 location parsing, =next-error= navigation, and test result highlighting.                                                            |
+| R4 Target completion  | Done   | ~completion-at-point-functions~, the async fetch helper, JSON-lines parsing, on-demand target discovery, and target prompt completion are implemented.                                        |
+| R5 DWIM resolution    | Done   | Rule-name, package, and ancestor resolution, off-target package target selection, and region parsing are implemented; prefix prompts use R4 completion.                                       |
+| R6 Customization      | Done   | All variables exist and are used; ~buck-command-timeout~ bounds synchronous prompt fetches; ~buck-mode-version~ reports the source version, package-manager version when different, and file. |
+| R7 Spacemacs layer    | Done   | Separate =spacemacs-layer-buck= repository with layer name =buck=, package recipe, local/global leader keys, =which-key= labels, dispatch menu, and optional LSP wiring; live-verified.       |
+| Technical constraints | Met    | No shell command strings, non-zero exits are handled, no runtime third-party Emacs packages, ~package-lint~ and byte-compilation are clean, and REUSE is clean.                               |
 
 * Acceptance criteria
 
-| # | Criterion                                                                   | Status                           |
-|---+-----------------------------------------------------------------------------+----------------------------------|
-| 1 | Opening a BUCK file activates Starlark highlighting and Buck2 commands      | Done                             |
-| 2 | =C-c b b= builds the at-point or off-target-selected cell-qualified target  | Done                             |
-| 3 | Target completion after =buck2 build =                                      | Done                             |
-| 4 | Failing build diagnostics are clickable and =next-error= navigates          | Done                             |
-| 5 | Concurrent =buck2 test= invocations get separate buffers                    | Done                             |
-| 6 | ERT suite passes and byte-compilation has zero warnings                     | Done                             |
-| 7 | Spacemacs local-leader menu, =which-key= labels, DWIM build/prompt variants | Implemented (live check pending) |
-| 8 | Spacemacs global leader and dispatch menu                                   | Implemented (live check pending) |
-| 9 | Optional Spacemacs ~lsp~ integration using ~buck2 lsp~                      | Implemented (live check pending) |
+| # | Criterion                                                                   | Status |
+|---+-----------------------------------------------------------------------------+--------|
+| 1 | Opening a BUCK file activates Starlark highlighting and Buck2 commands      | Done   |
+| 2 | =C-c b b= builds the at-point or off-target-selected cell-qualified target  | Done   |
+| 3 | Target completion after =buck2 build =                                      | Done   |
+| 4 | Failing build diagnostics are clickable and =next-error= navigates          | Done   |
+| 5 | Concurrent =buck2 test= invocations get separate buffers                    | Done   |
+| 6 | ERT suite passes and byte-compilation has zero warnings                     | Done   |
+| 7 | Spacemacs local-leader menu, =which-key= labels, DWIM build/prompt variants | Done   |
+| 8 | Spacemacs global leader and dispatch menu                                   | Done   |
+| 9 | Optional Spacemacs ~lsp~ integration using ~buck2 lsp~                      | Done   |
 
 * Verification
 
@@ -101,13 +100,12 @@ in [[file:requirements.org][requirements]], planned order is in
 - The separate layer's Emacs Lisp files byte-compile cleanly against Spacemacs
   core and ~lsp-mode~. Local/global keymaps, ~which-key~ label storage, prompt
   wrappers, the dispatch command, and LSP client registration and language-id
-  mapping were checked with Spacemacs keybinding APIs and ~lsp-mode~.
+  mapping were checked with Spacemacs keybinding APIs and ~lsp-mode~. A live
+  Spacemacs session confirmed layer loading, leader keys, the dispatch menu,
+  and automatic ~buck2 lsp~ startup in BUCK buffers.
 
 * Known gaps and limitations
 
-- M6 still needs a live Spacemacs session check: package installation through
-  Quelpa, the interactive ~which-key~ and ~transient~ menus, and the optional
-  LSP startup path have not yet been exercised in a full user session.
 - Target completion in build files is limited to list attributes for target
   labels (deps, exported_deps, data, resources, visibility,
   target_compatible_with, exec_compatible_with); it is not offered in .bzl or
@@ -121,8 +119,11 @@ in [[file:requirements.org][requirements]], planned order is in
   signal a user-error.
 - Cell aliases and external cell configurations are not handled. Windows/macOS
   support and BXL authoring are non-goals.
+- Per-target build/test state is not displayed. Buck2 does not expose a stable
+  per-target freshness/test-state API; displaying it belongs in ~buck2 lsp~ or
+  another Buck2-owned interface rather than in this mode.
 
 * Next work
 
-Verify M6 in a live Spacemacs session, then mark acceptance criteria 7-9 as
-fully verified.
+No pending core milestone work. Optional follow-up: upstream Buck2/LSP support
+for per-target build/test state.

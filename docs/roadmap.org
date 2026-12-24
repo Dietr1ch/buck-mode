@@ -98,6 +98,8 @@ in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org]
 
 * Deferred items
 - Cell aliases and external cell configurations.
+- Per-target build/test state display, pending a Buck2-owned API or ~buck2 lsp~
+  support.
 - Optional linting/formatting via ~starlark-rust~ (not needed for the required
   feature set).
 - Windows/macOS support and BXL authoring (non-goals, listed in
