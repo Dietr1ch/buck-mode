@@ -756,6 +756,34 @@ PACKAGE defaults to `root//foo'."
               (should (equal (buck--read-targets) '(":bar")))))
         (buck-test--kill-buck-buffers)))))
 
+(ert-deftest buck-test-target-prompt-crm-collection ()
+  (buck-test--with-project
+    (buck-test--kill-buck-buffers)
+    (buck-test--reset-target-fetches)
+    (let* ((fake (buck-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck-executable fake)
+           (buck-extra-args nil))
+      (unwind-protect
+          (buck-test--with-file-buffer file
+            (cl-letf
+                (((symbol-function 'completing-read-multiple)
+                  (lambda (&rest _)
+                    ;; Simulate a completion frontend that evaluates the CRM
+                    ;; collection function before the minibuffer-local
+                    ;; `crm-completion-table' binding is installed.
+                    (with-current-buffer
+                        (window-buffer (minibuffer-window))
+                      (let ((completions
+                             (all-completions "" #'crm--collection-fn)))
+                        (dolist (candidate '("//foo:" "//foo/..."
+                                             "//foo:bar" "//foo:baz"
+                                             ":bar" ":baz"))
+                          (should (member candidate completions)))))
+                    (list "//foo:bar"))))
+              (should (equal (buck--read-targets 'build) '("//foo:bar")))))
+        (buck-test--kill-buck-buffers)))))
+
 (ert-deftest buck-test-target-kind-filter ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)

@@ -33,6 +33,8 @@ target-only prompts do not ask for flags.")
 (defvar buck--last-command nil
   "The last interactive Buck2 invocation as (KIND . ARGS).")
 
+(defvar crm-completion-table)
+
 (defface buck-test-pass
   '((t :inherit success))
   "Face for passing Buck2 test result lines."
@@ -184,6 +186,11 @@ whitespace."
                          candidates))))
               (when (= (length targets) 1)
                 (car targets))))))
+         ;; `completing-read-multiple' stores its collection in the
+         ;; minibuffer-local `crm-completion-table'.  Completion frontends
+         ;; such as Helm can evaluate the CRM collection function before that
+         ;; binding is installed, so bind the table dynamically as well.
+         (crm-completion-table candidates)
          (prompt (if default
                      (format "Target(s) (default %s): " default)
                    "Target(s): "))

@@ -174,6 +174,10 @@ from the invoking buffer too.
   for subpackages. They default to the package target even when target
   discovery fails. Explicit prompt variants and prefix prompts do not default
   to the rule at point. Commas and whitespace separate multiple targets.
+  The candidate table is also bound dynamically to
+  ~crm-completion-table~ while prompting: completion frontends such as Helm
+  can evaluate the CRM collection function before the minibuffer-local table
+  binding is installed.
 - Interactive ~buck-targets~ lists targets for the current package by default;
   prefix/region selects another package or pattern. It reuses the private
   helper, requests a fresh fetch, and stores enough state for
