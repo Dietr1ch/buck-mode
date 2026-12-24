@@ -37,8 +37,8 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
   minor mode.
 - Provides the command keymap, including the customizable
   ~buck-keymap-prefix~ (default ~C-c b~).
-- Autoloads the user-facing commands and registers ~buck-starlark-mode~ for
-  Buck2/Starlark files.
+- Registers ~buck-starlark-mode~ for Buck2/Starlark files. User-facing command
+  autoloads live with the commands in =buck-commands.el=.
 - Enables ~buck-mode~ automatically in ~buck-starlark-mode~ buffers so
   opening a =BUCK= file satisfies the “Starlark highlighting plus Buck2
   commands” acceptance criterion. Users can still remove that hook to keep the
@@ -178,8 +178,9 @@ from the invoking buffer too.
   once, fuzzy matching focuses on target names rather than the shared package
   path, and selected shorthands are expanded to fully qualified labels before
   returning.
-- Target prompts use ~completing-read-multiple~ with package-wide candidates.
-  They start a fresh fetch and wait up to ~buck-command-timeout~ seconds.
+- Target prompts use package-wide candidates (through
+  ~completing-read-multiple~, or Helm marked selection for build/test). They
+  start a fresh fetch and wait up to ~buck-command-timeout~ seconds.
   Build prompts offer every target in the package; test prompts filter to
   targets whose rule kind names a test rule, and run prompts filter to binary
   rule kinds and default to the sole binary target when there is one. Build

@@ -12,7 +12,8 @@ are required at runtime.
 
 Core editing, command execution, diagnostic navigation, target completion,
 and the Spacemacs layer are implemented; optional LSP integration is available
-through the Spacemacs layer. See
+through the Spacemacs layer (live Spacemacs verification is still pending).
+See
 [[file:docs/status.org][current status]],
 [[file:docs/roadmap.org][roadmap]], and
 [[file:docs/requirements.org][requirements]].
@@ -93,11 +94,8 @@ explicit run prompt variant always prompts for them). In BUCK files,
 ~deps = [...]~. In multi-cell Buck2 repositories, targets use the containing
 cell prefix (for example ~src//package:target~), while root-cell packages keep
 the shorter ~//package:target~ form. DWIM targets, prompt candidates, and
-~completion-at-point~ use this cell-aware spelling. Target prompts offer
-~:target~ shorthands for the current package so fuzzy matching focuses on
-target names; selected shorthands are expanded to fully qualified labels
-before returning. ~completion-at-point~ offers both full labels and
-~:target~ shorthand. See
+~completion-at-point~ use this cell-aware spelling. ~completion-at-point~
+offers both full labels and ~:target~ shorthand. See
 [[file:docs/requirements.org][requirements]] for the full command and DWIM
 semantics.
 
@@ -118,12 +116,24 @@ All variables belong to the ~buck~ customization group.
 
 * Documentation
 
-- [[file:docs/status.org][Status]] — current implementation state, verification, and known gaps.
-- [[file:docs/roadmap.org][Roadmap]] — deliverables, acceptance criteria, milestones, and hand-off notes.
-- [[file:docs/requirements.org][Requirements]] — functional requirements and technical constraints.
-- [[file:docs/design.org][Design]] — architecture, module boundaries, process handling, and settled decisions.
-- [[file:docs/development.org][Development]] — dev environment, Justfile commands, and testing.
-- [[file:docs/licenses.org][Licenses]] — AGPL-3.0-or-later, Apache-2.0, and SPDX/REUSE metadata.
+- [[file:docs/status.org][Status]] :: current implementation state, verification, and known gaps.
+- [[file:docs/roadmap.org][Roadmap]] :: deliverables, acceptance criteria, milestones, and hand-off notes.
+- [[file:docs/requirements.org][Requirements]] :: functional requirements and technical constraints.
+- [[file:docs/design.org][Design]] :: architecture, module boundaries, process handling, and settled decisions.
+- [[file:docs/development.org][Development]] :: dev environment, Justfile commands, and testing.
+- [[file:docs/licenses.org][Licenses]] :: AGPL-3.0-or-later, Apache-2.0, and SPDX/REUSE metadata.
+
+* Project layout
+
+- =buck-mode.el= :: entry point, minor mode, and keymap.
+- =buck-custom.el= :: shared customization group and options.
+- =buck-commands.el= :: autoloaded commands, process runner, and compilation mode.
+- =buck-targets.el= :: target discovery, completion, and DWIM resolution.
+- =buck-starlark-mode.el= :: Starlark major mode.
+- =test/buck-test.el= :: ERT test suite.
+
+See [[file:docs/design.org][design]] for module boundaries and
+[[file:docs/development.org][development]] for workflows and verification.
 
 * License
 

@@ -7,7 +7,8 @@ This file records the planned work and definition of done. Current progress is
 in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org][requirements]]; architecture is in [[file:design.org][design]].
 
 * Deliverables
-- =buck-mode.el= :: main entry point, autoloads, keymap, customization group.
+- =buck-mode.el= :: main entry point, minor mode, keymap, and mode/version
+   autoloads.
 - =buck-starlark-mode.el= :: Starlark major mode, adapted from =bazel.el= in
    ~bazel-contrib/bazel.el~ with license headers preserved.
 - =buck-custom.el= :: shared customization group and user options used by

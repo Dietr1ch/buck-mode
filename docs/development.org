@@ -50,28 +50,11 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
   target discovery, completion, and command-argument tests. Some tests use
   fake scripts with predetermined output (including JSON-lines target data) to
   exercise compilation navigation and target completion.
-- Tests currently cover:
-  - Starlark mode activation, font-lock, and indentation.
-  - DWIM target resolution and region target extraction.
-  - Command argument construction, =C-u= prompts, =buck-run= program
-    arguments, =buck-query=, and =buck-last-command=.
-  - Shell-free argument passing, process output buffers, and concurrent
-    invocations.
-  - Diagnostic regexp registration, ~next-error~ navigation, and compilation
-    result highlighting.
-  - Target JSON-line/plain-label parsing, cell-qualified label generation and
-    normalization, cell configuration sources and ~.buckroot~ project-root
-    detection, multi-cell DWIM/build targets, off-target target selection
-    (the package target for build/test; sole-binary auto-selection and
-    prompting for run; program-argument prompting only with a prefix
-    argument), fresh target fetches, in-flight request de-duplication, query
-    fallback, async completion-at-point, package-wide target prompt candidates
-    (including the package and recursive package patterns, the build/test
-    default and discovery-failure fallback, the sole-binary run default, and
-    test/binary-kind filtering from Buck2 rule types), and the ~buck-targets~
-    listing command.
-  - The ~buck-mode-version~ command (source header, installed package metadata,
-    and library file) and the prefix-argument control over extra-flag prompting.
+- Tests cover Starlark editing, command dispatch and arguments, process/output
+  buffers, diagnostics, DWIM and region targets, target discovery, prompt
+  candidates, completion-at-point, version reporting, and autoloaded-command
+  behavior. See [[file:status.org][status]] for the current verification
+  summary and test count.
 - Real ~buck2~ output should be sampled when changing diagnostic parsing,
   result highlighting, or target discovery; the Buck2 CLI output format is the
   source of truth.

@@ -109,12 +109,12 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 
 ** R4. Target completion
 - ~completion-at-point-functions~ in ~buck-mode~ provides candidates at point
-  when the cursor is in a target position (after ~buck2 build ~, ~buck2 test ~,
-  etc. — but also for ~deps = [ ... ]~ inside BUCK files).
+  when the cursor is inside a target-label list attribute such as
+  ~deps = [ ... ]~ in ~BUCK~, ~TARGETS~, or ~*.buck~ buffers.
 - A private helper (e.g. ~buck--fetch-targets~) owns target discovery: it
-  invokes ~buck2 targets~ (or ~buck2 uquery~ for cell-wide), parses the result,
-  and returns candidates for the requested package.  buck-mode keeps no
-  target-list cache; every request fetches target data again.
+  invokes ~buck2 targets~ for a package or pattern, parses the result, and
+  returns candidates for the requested package. buck-mode keeps no target-list
+  cache; every request fetches target data again.
   ~completion-at-point~ and the public ~buck-targets~ listing command reuse
   this helper; the helper does the bulk of the work.  The synchronous
   target-prompt path falls back to ~buck2 query~ when target discovery yields
@@ -146,7 +146,7 @@ Provide interactive commands, each bound in ~buck-mode-map~:
      - For build and test, use the cell-qualified package target directly
        without prompting. This selects all targets or all tests in the package.
      - For run, fetch the package's targets filtered to binary rule types: use
-       a sole binary target directly; otherwise prompt for target(s) using R4
+       a sole binary target directly; otherwise prompt for a target using R4
        completion without an extra-flags prompt. Do not fall back to the
        package target.
   3. Otherwise, walk up from ~buffer-file-name~ to the nearest ancestor
@@ -188,30 +188,30 @@ package; the layer only declares the package, sets sensible defaults, and
 installs keys and labels.
 
 - Layer layout:
-  - =packages.el= — declares ~buck-mode~ with a GitHub recipe pointing at
+  - =packages.el= :: declares ~buck-mode~ with a GitHub recipe pointing at
     ~Dietr1ch/buck-mode~, with a local file recipe for development and no new
     third-party dependencies beyond Spacemacs itself.
-  - =config.el= — auto-enables ~buck-mode~ in ~buck-starlark-mode~ buffers,
+  - =config.el= :: auto-enables ~buck-mode~ in ~buck-starlark-mode~ buffers,
     wires optional LSP setup, and defines layer variables. Mode associations
     and compilation/error integration come from the core package.
-  - =funcs.el= — thin interactive wrappers/helpers for explicit-target prompt
+  - =funcs.el= :: thin interactive wrappers/helpers for explicit-target prompt
     variants and the dispatch menu.
-  - =keybindings.el= — local-leader and global-leader bindings plus
+  - =keybindings.el= :: local-leader and global-leader bindings plus
     ~which-key~ labels.
-  - =readme.org= — layer-specific install, configuration, and keybinding
+  - =readme.org= :: layer-specific install, configuration, and keybinding
     reference.
 - Activation: once the repository is on Spacemacs's layer search path (or
   linked into a layer directory), adding ~buck~ to
   ~dotspacemacs-configuration-layers~ is sufficient; no manual ~require= or
   keymap edits are needed. Must work in a stock Spacemacs on Emacs 30.1+.
 - Layer variables (set via ~(buck :variables ...)~):
-  - ~buck-enable-local-keys~ (bool, default ~t~) — install major-mode leader
+  - ~buck-enable-local-keys~ (bool, default ~t~) :: install major-mode leader
     bindings in Buck2 buffers.
-  - ~buck-enable-global-keys~ (bool, default ~t~) — install the global leader
+  - ~buck-enable-global-keys~ (bool, default ~t~) :: install the global leader
     prefix below.
-  - ~buck-global-prefix~ (string, default ~"SPC B"~) — global leader prefix
+  - ~buck-global-prefix~ (string, default ~"SPC B"~) :: global leader prefix
     for Buck2 commands from any buffer.
-  - ~buck-enable-lsp~ (bool, default ~t~) — configure LSP when the Spacemacs
+  - ~buck-enable-lsp~ (bool, default ~t~) :: configure LSP when the Spacemacs
     ~lsp~ layer is active.
 - LSP: when the Spacemacs ~lsp~ layer is enabled, =config.el= registers
   ~buck2 lsp~ for ~buck-starlark-mode~ and activates it, using

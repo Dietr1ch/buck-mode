@@ -80,22 +80,15 @@ in [[file:requirements.org][requirements]], planned order is in
   definitions from ~.buckconfig.d~ and ~.buckconfig.local~, and ~.buckroot~
   project-root boundaries. A real multi-cell sample was also checked for
   ~src//package:~ resolution from ~src/package~.
-- Target-prompt tests verify that prompt candidates use package-relative
-  shorthands (~:target~, ~:~, and ~...~) without duplicate full-label entries,
-  and that selected shorthands are expanded to fully qualified labels before
-  returning.
 - Off-target target-selection tests cover direct package-target use for build
   and test, at-point precedence, and the absence of an extra-flags prompt.
-- Target-prompt tests cover package-wide candidate lists, ~:~ and ~...~
-  inclusion, defaults including when discovery
-  fails, test-target filtering
-  from Buck2 rule types, run binary-target filtering with single-binary
-  auto-selection, prompt default, and multi-target prompting, and command
-  wiring for build and test prefix prompts. A regression test also covers
-  evaluating the CRM collection function outside the minibuffer, as Helm does
-  before its minibuffer-local table binding is installed. Helm multi-selection
-  tests cover marked-candidate multi-target results, single-target run
-  prompts, and rejecting an empty selection.
+- Target-prompt tests cover package-wide candidate lists with package-relative
+  shorthands (~:target~, ~:~, and ~...~), expansion back to cell-qualified
+  labels, defaults including when discovery fails, kind filtering, the
+  single-binary run default, and command wiring for build/test prefix prompts.
+  They also cover multi-target prompting, Helm marked-candidate selection,
+  single-target run prompts, rejection of an empty selection, and evaluating
+  the CRM collection function outside the minibuffer.
 - Autoloaded-command tests load only =buck-commands.el= in a fresh Emacs and
   verify that the shared customization variables remain bound before
   =buck-mode.el= is loaded.
@@ -126,8 +119,8 @@ in [[file:requirements.org][requirements]], planned order is in
   current Buck2 error rule.
 - ~buck-run~ requires exactly one target; multiple targets from a region
   signal a user-error.
-- Cell-relative target syntax is deferred; Windows/macOS and BXL authoring are
-  non-goals.
+- Cell aliases and external cell configurations are not handled. Windows/macOS
+  support and BXL authoring are non-goals.
 
 * Next work
 
