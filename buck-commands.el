@@ -32,6 +32,7 @@ target-only prompts do not ask for flags.")
   "The last interactive Buck2 invocation as (KIND . ARGS).")
 
 (defvar crm-completion-table)
+(defvar helm-comp-read-use-marked)
 
 (defface buck-test-pass
   '((t :inherit success))
@@ -146,6 +147,31 @@ list after the executable.  Return the output buffer."
               'description "comma- or space-separated targets")
   "Separator regexp for multiple Buck2 targets in prompts.")
 
+(defun buck--helm-completing-read-p ()
+  "Return non-nil when Helm handles `completing-read'."
+  (and (bound-and-true-p helm-mode)
+       (advice-function-member-p 'helm--completing-read-default
+                                 completing-read-function)))
+
+(defun buck--target-input-list (input)
+  "Return target strings parsed from INPUT.
+INPUT is a string or a list of strings returned by a completion frontend."
+  (let ((items (if (listp input) input (list input))))
+    (seq-mapcat (lambda (item)
+                  (when (stringp item)
+                    (split-string item buck--target-separator t)))
+                items)))
+
+(defun buck--read-target-input (prompt candidates default multiple)
+  "Read target input for PROMPT from CANDIDATES with DEFAULT.
+When MULTIPLE is non-nil and Helm handles completion, enable Helm marking
+so several candidates can be selected.  Return a list of target strings."
+  (if (and multiple (buck--helm-completing-read-p))
+      (let ((helm-comp-read-use-marked t))
+        (buck--target-input-list
+         (completing-read prompt candidates nil nil nil nil default)))
+    (completing-read-multiple prompt candidates nil nil nil nil default)))
+
 (defun buck--read-targets (&optional kind)
   "Prompt for one or more Buck2 targets with package completion.
 KIND is `build', `test', or `run'; test prompts offer test targets.  The
@@ -193,8 +219,8 @@ commas or whitespace."
          (prompt (if default
                      (format "Target(s) (default %s): " default)
                    "Target(s): "))
-         (input (completing-read-multiple
-                 prompt candidates nil nil nil nil default)))
+         (input (buck--read-target-input
+                 prompt candidates default (not (eq kind 'run)))))
     (or (seq-remove #'string-empty-p
                     (mapcar (lambda (target)
                               (buck--expand-target-shorthand

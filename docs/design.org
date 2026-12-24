@@ -87,7 +87,8 @@ before =buck-mode.el= is loaded.
   flags (query always prompts for its expression).
 - ~buck-targets~ uses prefix/region to choose a package or pattern.
 - Target prompts use R4 completion; build/test prompts accept multiple targets
-  separated by commas or whitespace, while run expects one target.
+  separated by commas or whitespace, or selected as marked Helm candidates,
+  while run expects one target.
 - Without a prefix arg, DWIM/region behavior from R5 applies.
 - Uppercase Spacemacs bindings are the explicit target-prompt path; they reuse
   the same core commands. The run prompt variant also prompts for program
@@ -187,7 +188,10 @@ from the invoking buffer too.
   target discovery fails. Prompt candidates are relative (~:target~, ~:~, and
   ~...~) and are expanded to cell-qualified labels before commands run.
   Explicit prompt variants and prefix prompts do not default to the rule at
-  point. Commas and whitespace separate multiple targets.
+  point. Commas and whitespace separate multiple targets.  For build and test,
+  Helm completion allows marking candidates (~helm-comp-read-use-marked~) so
+  several targets can be submitted together; other completion frontends keep
+  using ~completing-read-multiple~.  Run prompts remain single-target.
   The candidate table is also bound dynamically to
   ~crm-completion-table~ while prompting: completion frontends such as Helm
   can evaluate the CRM collection function before the minibuffer-local table

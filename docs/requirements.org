@@ -126,6 +126,9 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   (~:target~, plus ~:~ and ~...~ for build/test package selection), so each
   target appears once and fuzzy matching focuses on target names; selected
   shorthands are expanded to fully qualified labels before returning.
+  Build and test prompts accept multiple targets (at least one), either as
+  comma- or whitespace-separated input or as marked candidates under Helm;
+  run prompts accept exactly one.
 - Target discovery retains each target's ~buck.type~ rule kind (from
   ~--json-lines~ or the query fallback) so test prompts can filter to test
   targets.

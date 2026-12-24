@@ -6,7 +6,7 @@
 ;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.2.8
+;; Version: 0.3.0
 
 ;;; Commentary:
 

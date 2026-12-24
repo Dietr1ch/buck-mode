@@ -81,7 +81,9 @@ Prompt candidates use these relative shorthands for fuzzy matching and are
 expanded to cell-qualified labels before commands run, so they remain valid
 from any directory. Prompts do not default to the rule at point.
 Build/test prompts accept multiple targets separated by commas or whitespace;
-run expects one. Without ~C-u~, build, test, and run use the active region or
+under Helm, candidates can be marked (~C-SPC~ toggles a mark, ~M-a~ marks all)
+and ~RET~ submits all marked candidates. Run expects one. Without ~C-u~,
+build, test, and run use the active region or
 DWIM. In a BUCK file with no rule at point, build and test use the package
 target directly, without prompting: build builds every target, and test runs
 every test in the package. Run uses the package's sole binary target, or

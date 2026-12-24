@@ -808,6 +808,48 @@ PACKAGE defaults to `root//foo'."
               (should (equal (buck--read-targets 'build) '("//foo:bar")))))
         (buck-test--kill-buck-buffers)))))
 
+(ert-deftest buck-test-target-prompt-helm-multi ()
+  (buck-test--with-project
+    (buck-test--kill-buck-buffers)
+    (buck-test--reset-target-fetches)
+    (let* ((fake (buck-test--fake-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck-executable fake)
+           (buck-extra-args nil))
+      (unwind-protect
+          (buck-test--with-file-buffer file
+            (cl-letf (((symbol-function 'buck--helm-completing-read-p)
+                       (lambda () t))
+                      ((symbol-function 'completing-read)
+                       (lambda (&rest _)
+                         (should (eq (symbol-value
+                                      'helm-comp-read-use-marked)
+                                     t))
+                         (list ":bar" ":baz")))
+                      ((symbol-function 'completing-read-multiple)
+                       (lambda (&rest _)
+                         (error "Helm multi prompt should not use CRM"))))
+              (should (equal (buck--read-targets 'build)
+                             '("//foo:bar" "//foo:baz"))))
+            ;; Run stays single-target via CRM.
+            (cl-letf (((symbol-function 'buck--helm-completing-read-p)
+                       (lambda () t))
+                      ((symbol-function 'completing-read-multiple)
+                       (lambda (&rest _) (list ":baz")))
+                      ((symbol-function 'completing-read)
+                       (lambda (&rest _)
+                         (error "Run prompt should use CRM"))))
+              (should (equal (buck--read-targets 'run)
+                             '("//foo:baz"))))
+            ;; At least one target is required.
+            (cl-letf (((symbol-function 'buck--helm-completing-read-p)
+                       (lambda () t))
+                      ((symbol-function 'completing-read)
+                       (lambda (&rest _) nil)))
+              (should-error (buck--read-targets 'build)
+                            :type 'user-error)))
+        (buck-test--kill-buck-buffers)))))
+
 (ert-deftest buck-test-target-kind-filter ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
