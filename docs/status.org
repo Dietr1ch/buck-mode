@@ -22,7 +22,7 @@ in [[file:requirements.org][requirements]], planned order is in
   prompts default to the package target. DWIM targets are cell-aware,
   off-target build/test use the package target directly, and off-target run
   selects a sole binary target or prompts.
-- M5 (tests and documentation) is complete: 33 ERT tests, byte-compile and
+- M5 (tests and documentation) is complete: 34 ERT tests, byte-compile and
   ~package-lint~ checks, REUSE compliance, and user documentation are in place.
 - M6 (Spacemacs layer, dispatch menu, and optional LSP integration) is
   implemented in the separate =spacemacs-layer-buck= repository. The layer
@@ -61,7 +61,7 @@ in [[file:requirements.org][requirements]], planned order is in
 
 - ~just check~ passes: ~just compile~ (byte-compile with warnings as errors),
   ~just lint~ (~package-lint~ with warnings as errors), ~just reuse~ (REUSE
-  lint), and ~just test~ (33 ERT tests).
+  lint), and ~just test~ (34 ERT tests).
 - Real ~buck2~ output has been sampled and checked manually for:
   - A parse failure with a =--> BUCK:4:1= location (clickable, =next-error=
     navigates correctly).
@@ -89,6 +89,9 @@ in [[file:requirements.org][requirements]], planned order is in
   wiring for build and test prefix prompts. A regression test also covers
   evaluating the CRM collection function outside the minibuffer, as Helm does
   before its minibuffer-local table binding is installed.
+- Autoloaded-command tests load only =buck-commands.el= in a fresh Emacs and
+  verify that the shared customization variables remain bound before
+  =buck-mode.el= is loaded.
 - Run tests cover program-argument prompting only with a prefix argument; the
   run prompt variant always prompts for program arguments.
 - Version and prompt-control tests cover the source header, installed package

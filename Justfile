@@ -34,7 +34,7 @@ compile:
 	emacs --batch -Q -L . \
 	  --eval '(setq byte-compile-error-on-warn t)' \
 	  -f batch-byte-compile \
-	  buck-starlark-mode.el buck-targets.el \
+	  buck-starlark-mode.el buck-custom.el buck-targets.el \
 	  buck-commands.el buck-mode.el test/buck-test.el
 
 # Lint the package with package-lint
@@ -44,7 +44,7 @@ lint:
 	  --eval '(setq package-lint-main-file "buck-mode.el")' \
 	  --eval '(setq package-lint-batch-fail-on-warnings t)' \
 	  --eval '(package-lint-batch-and-exit)' \
-	  buck-mode.el buck-starlark-mode.el \
+	  buck-mode.el buck-starlark-mode.el buck-custom.el \
 	  buck-commands.el buck-targets.el
 
 # Verify SPDX/REUSE compliance

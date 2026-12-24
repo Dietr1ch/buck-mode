@@ -6,7 +6,7 @@
 ;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.2.6
+;; Version: 0.2.7
 
 ;;; Commentary:
 
@@ -17,6 +17,7 @@
 ;;; Code:
 
 (require 'buck-starlark-mode)
+(require 'buck-custom)
 
 (declare-function buck-build "buck-commands" (&optional arg))
 (declare-function buck-test "buck-commands" (&optional arg))
@@ -27,34 +28,6 @@
 (declare-function buck-kill "buck-commands" (&optional arg))
 (declare-function buck-last-command "buck-commands" (&optional arg))
 (declare-function buck-completion-at-point "buck-targets" ())
-
-(defgroup buck nil
-  "Editing and command support for the Buck2 build system."
-  :group 'tools
-  :link '(url-link "https://buck2.build/"))
-
-(defcustom buck-executable "buck2"
-  "The Buck2 executable to invoke."
-  :type 'string
-  :group 'buck)
-
-(defcustom buck-extra-args nil
-  "Extra arguments passed to every Buck2 invocation."
-  :type '(repeat string)
-  :group 'buck)
-
-(defcustom buck-dwim-enabled t
-  "When non-nil, use the DWIM target for commands without a prefix arg.
-See `buck-dwim-target' for the resolution rules."
-  :type 'boolean
-  :group 'buck)
-
-(defcustom buck-command-timeout 5
-  "Maximum seconds to wait for a synchronous Buck2 query.
-For example, this bounds target prompt completion while Buck2 target
-discovery is running."
-  :type 'integer
-  :group 'buck)
 
 (defun buck--source-file ()
   "Return the buck-mode source file, or nil if unavailable."

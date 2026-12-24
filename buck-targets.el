@@ -11,13 +11,10 @@
 
 ;;; Code:
 
+(require 'buck-custom)
 (require 'seq)
 (require 'subr-x)
 (require 'json)
-
-(defvar buck-executable)
-(defvar buck-extra-args)
-(defvar buck-command-timeout)
 
 (declare-function completion-at-point "minibuffer" ())
 

@@ -10,6 +10,8 @@ in [[file:status.org][status]]; desired behaviour is in [[file:requirements.org]
 - =buck-mode.el= :: main entry point, autoloads, keymap, customization group.
 - =buck-starlark-mode.el= :: Starlark major mode, adapted from =bazel.el= in
    ~bazel-contrib/bazel.el~ with license headers preserved.
+- =buck-custom.el= :: shared customization group and user options used by
+   the mode, command, and target modules.
 - =buck-commands.el= :: build/test/run/query command dispatch, process
    runner, and compilation integration.
 - =buck-targets.el= :: target discovery, completion-at-point, and DWIM target

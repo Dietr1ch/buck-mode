@@ -23,9 +23,9 @@ texts are authoritative.
 - [[file:../LICENSES/Apache-2.0.txt][LICENSES/Apache-2.0.txt]] — Apache-2.0 text for the adapted =bazel.el= code.
 
 * File-level licensing
-- =AGPL-3.0-or-later=: =buck-mode.el=, =buck-commands.el=, =buck-targets.el=,
-  =test/buck-test.el=, =Justfile=, =devenv.nix=, and the project documentation
-  and configuration covered by =REUSE.toml=.
+- =AGPL-3.0-or-later=: =buck-mode.el=, =buck-custom.el=, =buck-commands.el=,
+  =buck-targets.el=, =test/buck-test.el=, =Justfile=, =devenv.nix=, and the
+  project documentation and configuration covered by =REUSE.toml=.
 - =Apache-2.0=: =buck-starlark-mode.el= (adapted from =bazel.el=).
 - Files without convenient comment headers are annotated in
   [[file:../REUSE.toml][REUSE.toml]].

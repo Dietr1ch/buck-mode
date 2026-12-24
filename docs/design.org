@@ -10,7 +10,7 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
 
 * Scope
 - Core Emacs package: =buck-mode.el=, =buck-starlark-mode.el=,
-  =buck-commands.el=, and =buck-targets.el=.
+  =buck-custom.el=, =buck-commands.el=, and =buck-targets.el=.
 - Spacemacs layer: thin integration in the separate =spacemacs-layer-buck=
   repository, layer name =buck=. It declares the package, sets defaults,
   installs leader keys/labels, and owns the optional LSP wiring.
@@ -33,7 +33,8 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
   original copyright and license headers are preserved.
 
 ** =buck-mode.el=
-- Defines the ~buck~ customization group and the ~buck-mode~ minor mode.
+- Loads the shared ~buck~ customization group and defines the ~buck-mode~
+  minor mode.
 - Provides the command keymap, including the customizable
   ~buck-keymap-prefix~ (default ~C-c b~).
 - Autoloads the user-facing commands and registers ~buck-starlark-mode~ for
@@ -45,6 +46,13 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
 - Remains usable without Spacemacs.
 - Chosen as a minor mode rather than a derived major mode so it composes with
   ~buck-starlark-mode~ and with plain ~python-mode~.
+
+** =buck-custom.el=
+- Defines the ~buck~ customization group and the options shared across the
+  command and target modules (~buck-executable~, ~buck-extra-args~,
+  ~buck-dwim-enabled~, and ~buck-command-timeout~).
+- Keeping these options in a separate library lets autoloaded commands use
+  them before =buck-mode.el= itself is loaded.
 
 ** =buck-commands.el=
 - Owns interactive commands (~buck-build~, ~buck-test~, ~buck-run~,
@@ -65,10 +73,11 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
   displays target labels in a =*buck-targets*= buffer.
 
 * Loading order
-=buck-mode.el= is the entry point. It requires =buck-starlark-mode=, defines
-customization, keymaps, and the minor mode, then loads =buck-commands=;
-=buck-commands= requires =buck-targets=. The command module refers to the
-customization variables through =defvar= declarations to avoid a require cycle.
+=buck-mode.el= is the entry point. It requires =buck-starlark-mode= and
+=buck-custom=, defines keymaps and the minor mode, then loads =buck-commands=;
+=buck-commands= requires =buck-targets=. Both =buck-commands= and
+=buck-targets= require =buck-custom=, so autoloaded commands are usable
+before =buck-mode.el= is loaded.
 
 * Command and prefix semantics
 - ~C-u~ on ~buck-build~, ~buck-test~, and ~buck-run~ prompts for targets and

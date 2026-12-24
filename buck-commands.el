@@ -12,15 +12,13 @@
 
 ;;; Code:
 
+(require 'buck-custom)
 (require 'buck-targets)
 (require 'compile)
 (require 'crm)
 (require 'font-lock)
 (require 'seq)
 (require 'subr-x)
-
-(defvar buck-extra-args)
-(defvar buck-dwim-enabled)
 
 (defvar buck--prompt-extra-flags t
   "When non-nil, a prefix argument also prompts for extra Buck2 flags.

@@ -265,6 +265,30 @@ PACKAGE defaults to `root//foo'."
       (should (string-match-p "\\`buck-mode 20261223\\.194034"
                               message-text)))))
 
+(ert-deftest buck-test-autoloaded-commands-bind-customization ()
+  (let* ((emacs (expand-file-name invocation-name invocation-directory))
+         (program (if (file-executable-p emacs) emacs invocation-name))
+         (directory (file-name-directory (locate-library "buck-commands")))
+         (output (generate-new-buffer " *buck-test-autoload*")))
+    (unwind-protect
+        (progn
+          (should
+           (zerop
+            (call-process
+             program nil output nil
+             "--batch" "-Q" "-L" directory
+             "--eval" "(setq load-prefer-newer t)"
+             "--eval"
+             (concat
+              "(progn (require 'buck-commands) "
+              "(princ (format \"%S|%S|%S|%S|%S\" "
+              "(boundp 'buck-extra-args) buck-extra-args "
+              "(boundp 'buck-executable) buck-dwim-enabled "
+              "buck-command-timeout)))"))))
+          (with-current-buffer output
+            (should (equal (buffer-string) "t|nil|t|t|5"))))
+      (kill-buffer output))))
+
 (ert-deftest buck-test-indentation ()
   (with-temp-buffer
     (insert "genrule(\nname = \"x\",\n)\n")
