@@ -483,7 +483,7 @@ Call CALLBACK with (TARGETS KINDS ERROR) when results arrive.  Return nil."
     nil))
 
 (defun buck--query-targets-sync (scope)
-  "Return (TARGETS . KINDS) for SCOPE using a synchronous Buck2 query.
+  "Return (TARGETS . KINDS) for SCOPE using a synchronous Buck2 uquery.
 This is a fallback for when target discovery through `buck2 targets'
 produces no targets.  Return nil if the query fails or has no results."
   (condition-case nil
@@ -493,7 +493,7 @@ produces no targets.  Return nil if the query fails or has no results."
             (let ((status
                    (let ((coding-system-for-read 'utf-8-unix))
                      (apply #'call-process executable nil buffer nil
-                            "query" "--json"
+                            "uquery" "--json"
                             "--output-attribute" "^buck.type$"
                             (append buck-extra-args (list scope))))))
               (when (and (integerp status) (zerop status)
@@ -535,7 +535,7 @@ no targets, fall back to a synchronous Buck2 query."
   "Return target labels for SCOPE, waiting at most TIMEOUT seconds.
 Target data is always fetched or joined afresh; no result cache is kept.
 When target discovery yields no targets, fall back to a synchronous Buck2
-query."
+uquery."
   (car (buck--fetch-target-data-sync scope timeout)))
 
 (defun buck--target-rule-name (rule-type)

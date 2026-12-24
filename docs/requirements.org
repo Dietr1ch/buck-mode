@@ -55,7 +55,7 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 | ~buck-build~        | ~buck2 build <targets>~                                 |
 | ~buck-test~         | ~buck2 test <targets>~                                  |
 | ~buck-run~          | ~buck2 run <target> [-- args]~                          |
-| ~buck-query~        | ~buck2 query <expr>~ (prompt for expr)                  |
+| ~buck-query~        | ~buck2 uquery <expr>~ (prompt for expr)                 |
 | ~buck-targets~      | ~buck2 targets <pattern>~ (interactive listing; see R4) |
 | ~buck-clean~        | ~buck2 clean~                                           |
 | ~buck-kill~         | ~buck2 kill~                                            |
@@ -117,7 +117,7 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   cache; every request fetches target data again.
   ~completion-at-point~ and the public ~buck-targets~ listing command reuse
   this helper; the helper does the bulk of the work.  The synchronous
-  target-prompt path falls back to ~buck2 query~ when target discovery yields
+  target-prompt path falls back to ~buck2 uquery~ when target discovery yields
   no targets.
 - Candidate format: cell-qualified labels such as ~src//path/to/pkg:target~ for
   non-root cells and ~//path/to/pkg:target~ for the root cell.
@@ -224,20 +224,20 @@ installs keys and labels.
   works). In ~buck-starlark-mode~ buffers (which include BUCK/Starlark files,
   where ~buck-mode~ is enabled automatically):
 
-| Key   | Command               | Behavior                                                                                                                        |
-|-------+-----------------------+---------------------------------------------------------------------------------------------------------------------------------|
-| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                     |
+| Key   | Command               | Behavior                                                                                                                                                      |
+|-------+-----------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                                                   |
 | ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s), including the package target and recursive package pattern, with R4 completion; extra flags only with a prefix argument. |
-| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                      |
-| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s), the package target, and the recursive package pattern with R4 completion; extra flags only with a prefix argument. |
-| ~, r~ | ~buck-run~            | Run DWIM target; ~C-u~ prompts for targets, flags, and program args after =--=; region as above.                                |
-| ~, R~ | ~buck-run~ (prompt)   | Always prompt for a binary target and program args; extra flags only with a prefix argument.                                    |
-| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                                                     |
-| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.                                      |
-| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                                                              |
-| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                                                          |
-| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                                                            |
-| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                                                     |
+| ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                                                    |
+| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s), the package target, and the recursive package pattern with R4 completion; extra flags only with a prefix argument.          |
+| ~, r~ | ~buck-run~            | Run DWIM target; ~C-u~ prompts for targets, flags, and program args after =--=; region as above.                                                              |
+| ~, R~ | ~buck-run~ (prompt)   | Always prompt for a binary target and program args; extra flags only with a prefix argument.                                                                  |
+| ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                                                                                   |
+| ~, d~ | ~buck-targets~        | List targets in the current package; prefix/region can specify another package or pattern.                                                                    |
+| ~, c~ | ~buck-clean~          | Run ~buck2 clean~.                                                                                                                                            |
+| ~, k~ | ~buck-kill~           | Kill the buck2 daemon.                                                                                                                                        |
+| ~, l~ | ~buck-last-command~   | Re-run the last buck2 invocation with the same args.                                                                                                          |
+| ~, ?~ | ~buck-dispatch~       | Open the transient dispatch menu (built-in ~transient~, no new dependency).                                                                                   |
 
 Explicit prompt variants (uppercase keys and dispatch menu entries) force the
 target or query prompt, but ask for extra Buck2 flags only when the user

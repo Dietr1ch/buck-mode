@@ -330,7 +330,7 @@ target or prompts for a target."
 
 ;;;###autoload
 (defun buck-query (&optional prefix)
-  "Run a Buck2 query expression in a *buck-query* buffer.
+  "Run a Buck2 uquery expression in a *buck-query* buffer.
 Always prompt for the expression.  With PREFIX, also prompt for extra Buck2
 flags."
   (interactive "P")
@@ -338,7 +338,7 @@ flags."
     (when (string-empty-p expression)
       (user-error "Query expression cannot be empty"))
     (let* ((extra (buck--maybe-read-extra-args prefix))
-           (args (buck--command-args "query" extra (list expression))))
+           (args (buck--command-args "uquery" extra (list expression))))
       (buck--run "query" args))))
 
 (defun buck--targets-buffer-fill (buffer pattern targets error)

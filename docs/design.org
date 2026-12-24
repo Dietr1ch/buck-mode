@@ -149,7 +149,7 @@ from the invoking buffer too.
   ~//pkg:target~; labels from other cells retain their ~cell//pkg:target~
   spelling.
 - When the synchronous target-prompt fetch yields no targets, the helper runs
-  ~buck2 query --json --output-attribute '^buck.type$'~ for the package and
+  ~buck2 uquery --json --output-attribute '^buck.type$'~ for the package and
   returns the labels and rule kinds.  This is a compatibility fallback
   for environments where ~buck2 targets~ does not return usable data.
 - Project-root discovery follows Buck2: use the outermost `.buckconfig' at or

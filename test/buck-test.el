@@ -146,7 +146,7 @@ If EXIT-CODE is non-nil, exit with that status."
       "  printf '[fake] targets failed\\n' >&2\n"
       "  exit 1\n"
       "fi\n"
-      "if [ \"$1\" = query ]; then\n"
+      "if [ \"$1\" = uquery ]; then\n"
       "  printf '[fake] query warning\\n' >&2\n"
       "  cat <<'BUCK_TEST_QUERY'\n"
       "{\n"
@@ -1095,7 +1095,7 @@ PACKAGE defaults to `root//foo'."
                 (buck-test--wait-for-process out)
                 (with-current-buffer out
                   (should (string-match-p
-                           (regexp-quote "<query>") (buffer-string)))
+                           (regexp-quote "<uquery>") (buffer-string)))
                   (should (string-match-p
                            (regexp-quote "<deps(//foo:hello)>")
                            (buffer-string))))))
