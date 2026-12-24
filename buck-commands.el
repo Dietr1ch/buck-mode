@@ -150,22 +150,27 @@ list after the executable.  Return the output buffer."
   "Prompt for one or more Buck2 targets with package completion.
 KIND is `build', `test', or `run'; test prompts offer test targets.  The
 candidate list is package-wide rather than focused on the rule at point.
-Build and test prompts include and default to the package target; run prompts
-default to the sole binary target when there is one.  Separate multiple
-targets with commas or whitespace."
+Build and test prompts include and default to the package target and also
+offer the recursive package pattern; run prompts default to the sole binary
+target when there is one.  Separate multiple targets with commas or
+whitespace."
   (let* ((crm-separator buck--target-separator)
          (package-prefix (buck--buffer-package-target))
+         (package-candidates
+          (when (and package-prefix (memq kind '(build test)))
+            (list package-prefix
+                  (buck--package-recursive-pattern package-prefix))))
          (candidates
           (let ((candidates (when package-prefix
                               (condition-case nil
                                   (buck--target-prompt-candidates
                                    package-prefix kind)
                                 (error nil)))))
-            (if (and package-prefix (memq kind '(build test)))
-                (cons package-prefix
-                      (seq-remove (lambda (candidate)
-                                    (equal candidate package-prefix))
-                                  candidates))
+            (if package-candidates
+                (append package-candidates
+                        (seq-remove (lambda (candidate)
+                                      (member candidate package-candidates))
+                                    candidates))
               candidates)))
          (default
           (cond
@@ -331,10 +336,9 @@ flags."
     (condition-case err
         (buck--fetch-targets
          pattern
-         (lambda (targets error)
+         (lambda (targets _kinds error)
            (buck--targets-buffer-fill
-            buffer pattern targets error))
-         t)
+            buffer pattern targets error)))
       (error
        (buck--targets-buffer-fill
         buffer pattern nil (error-message-string err))))

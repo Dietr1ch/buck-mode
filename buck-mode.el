@@ -6,7 +6,7 @@
 ;; URL: https://github.com/Dietr1ch/buck-mode
 ;; Keywords: build tools, languages
 ;; Package-Requires: ((emacs "30.1"))
-;; Version: 0.2.4
+;; Version: 0.2.5
 
 ;;; Commentary:
 
@@ -49,15 +49,10 @@ See `buck-dwim-target' for the resolution rules."
   :type 'boolean
   :group 'buck)
 
-(defcustom buck-target-cache-ttl 60
-  "Number of seconds that target completion candidates remain fresh."
-  :type 'integer
-  :group 'buck)
-
 (defcustom buck-command-timeout 5
   "Maximum seconds to wait for a synchronous Buck2 query.
-For example, this bounds target prompt completion when no cached targets
-are available."
+For example, this bounds target prompt completion while Buck2 target
+discovery is running."
   :type 'integer
   :group 'buck)
 

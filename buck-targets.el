@@ -5,8 +5,8 @@
 
 ;;; Commentary:
 
-;; Target labels, DWIM resolution, region target extraction, the asynchronous
-;; target fetch/cache, and completion-at-point for buck-mode.  The interactive
+;; Target labels, DWIM resolution, region target extraction, asynchronous
+;; target discovery, and completion-at-point for buck-mode.  The interactive
 ;; listing command builds on this file.
 
 ;;; Code:
@@ -17,7 +17,6 @@
 
 (defvar buck-executable)
 (defvar buck-extra-args)
-(defvar buck-target-cache-ttl)
 (defvar buck-command-timeout)
 
 (declare-function completion-at-point "minibuffer" ())
@@ -37,17 +36,13 @@
     "target_compatible_with" "exec_compatible_with")
   "Attributes whose list values contain Buck2 target labels.")
 
-(defvar buck--target-cache (make-hash-table :test 'equal)
-  "Cache of Buck2 target labels, keyed by (PROJECT-ROOT . SCOPE).
-Each value is (TIMESTAMP TARGETS KINDS), where KINDS is a hash table
-mapping each target label to its Buck2 rule type.")
-
 (defvar buck--target-fetches (make-hash-table :test 'equal)
   "In-flight Buck2 target fetches, keyed by (PROJECT-ROOT . SCOPE).
 Each value is a plist with a :callbacks list.")
 
-(defvar buck--refreshing-completion nil
-  "Non-nil while refreshing completion after an asynchronous target fetch.")
+(defvar buck--completion-targets nil
+  "One-element list of targets used while refreshing completion.
+It is only bound around `buck--refresh-completion'.")
 
 (defun buck--build-file-name-p (name)
   "Return non-nil if NAME is a Buck2 build file name."
@@ -363,6 +358,39 @@ Buck2 rule types."
           (cons result kinds)
         result))))
 
+(defun buck--parse-query-target-output (text)
+  "Parse Buck2 query JSON output TEXT into (TARGETS . KINDS).
+The query output is an object mapping target labels to target attributes.
+Return nil when TEXT contains no target object."
+  (condition-case nil
+      (let ((start (string-match "{" text))
+            (end nil))
+        (when start
+          (let ((position start))
+            (while (setq position (string-match "}" text position))
+              (setq end position
+                    position (1+ position))))
+          (when (and end (>= end start))
+            (let* ((object (json-parse-string
+                            (substring text start (1+ end))
+                            :object-type 'hash-table))
+                   (targets nil)
+                   (kinds (make-hash-table :test 'equal)))
+              (when (hash-table-p object)
+                (maphash
+                 (lambda (label attributes)
+                   (when (stringp label)
+                     (push label targets)
+                     (when (hash-table-p attributes)
+                       (let ((kind (gethash "buck.type" attributes)))
+                         (when (stringp kind)
+                           (puthash label kind kinds))))))
+                 object))
+              (when targets
+                (cons (sort (delete-dups targets) #'string<)
+                      kinds))))))
+    (error nil)))
+
 (defun buck--target-root (&optional directory)
   "Return the Buck2 project root for DIRECTORY, or its expanded fallback."
   (let ((dir (file-name-as-directory (or directory default-directory))))
@@ -371,29 +399,8 @@ Buck2 rule types."
          (expand-file-name dir)))))
 
 (defun buck--target-key (scope)
-  "Return the cache key for target SCOPE in the current project."
+  "Return the in-flight fetch key for target SCOPE in the current project."
   (cons (buck--target-root) scope))
-
-(defun buck--targets-fresh-p (scope)
-  "Return non-nil if cached targets for SCOPE are still fresh."
-  (let ((entry (gethash (buck--target-key scope) buck--target-cache)))
-    (and entry
-         (<= (- (float-time) (car entry)) buck-target-cache-ttl))))
-
-(defun buck--targets-cached (scope)
-  "Return cached targets for SCOPE, including stale entries."
-  (let ((entry (gethash (buck--target-key scope) buck--target-cache)))
-    (when entry
-      (let ((targets (nth 1 entry)))
-        (if (stringp targets)
-            (cdr entry)
-          targets)))))
-
-(defun buck--targets-kinds-cached (scope)
-  "Return cached target rule types for SCOPE, or nil."
-  (let* ((entry (gethash (buck--target-key scope) buck--target-cache))
-         (kinds (nth 2 entry)))
-    (and (hash-table-p kinds) kinds)))
 
 (defun buck--finish-target-fetch (key buffer process root-cell)
   "Finish a target fetch for KEY in BUFFER using PROCESS."
@@ -424,19 +431,16 @@ Buck2 rule types."
                    (format "buck2 targets failed (%s)"
                            (process-status process))))))
         (remhash key buck--target-fetches)
-        (when success
-          (puthash key (list (float-time) targets kinds)
-                   buck--target-cache))
         (when (buffer-live-p buffer)
           (kill-buffer buffer))
         (dolist (callback callbacks)
           (condition-case nil
-              (funcall callback targets (unless success error))
+              (funcall callback targets kinds (unless success error))
             (error nil)))))))
 
 (defun buck--start-target-fetch (scope callback)
   "Start an asynchronous target fetch for SCOPE.
-Call CALLBACK with (TARGETS ERROR) when results arrive."
+Call CALLBACK with (TARGETS KINDS ERROR) when results arrive."
   (let* ((root (buck--target-root))
          (key (cons root scope))
          (root-cell (ignore-errors (buck--root-cell-name root)))
@@ -466,47 +470,76 @@ Call CALLBACK with (TARGETS ERROR) when results arrive."
          (kill-buffer buffer))
        (signal (car err) (cdr err))))))
 
-(defun buck--fetch-targets (scope &optional callback force)
-  "Ensure target data for SCOPE is available.
-Return cached targets, if any.  When data is fresh and FORCE is nil, call
-CALLBACK immediately and do not start a fetch.  Otherwise start an
-asynchronous fetch, or join one already in flight, and call CALLBACK with
-\(TARGETS ERROR) when it finishes."
-  (let* ((key (buck--target-key scope))
-         (cached (buck--targets-cached scope)))
-    (cond
-     ((and (not force) (buck--targets-fresh-p scope))
-      (when callback
-        (funcall callback cached nil))
-      cached)
-     ((gethash key buck--target-fetches)
-      (when callback
-        (let ((state (gethash key buck--target-fetches)))
-          (puthash key
-                   (plist-put (copy-sequence state)
-                              :callbacks
-                              (cons callback (plist-get state :callbacks)))
-                   buck--target-fetches)))
-      cached)
-     (t
-      (buck--start-target-fetch scope callback)
-      cached))))
+(defun buck--fetch-targets (scope &optional callback)
+  "Start or join an asynchronous target fetch for SCOPE.
+Call CALLBACK with (TARGETS KINDS ERROR) when results arrive.  Return nil."
+  (let ((key (buck--target-key scope)))
+    (if (gethash key buck--target-fetches)
+        (when callback
+          (let ((state (gethash key buck--target-fetches)))
+            (puthash key
+                     (plist-put (copy-sequence state)
+                                :callbacks
+                                (cons callback (plist-get state :callbacks)))
+                     buck--target-fetches)))
+      (buck--start-target-fetch scope callback))
+    nil))
+
+(defun buck--query-targets-sync (scope)
+  "Return (TARGETS . KINDS) for SCOPE using a synchronous Buck2 query.
+This is a fallback for when target discovery through `buck2 targets'
+produces no targets.  Return nil if the query fails or has no results."
+  (condition-case nil
+      (let* ((executable (buck--resolve-executable))
+             (buffer (generate-new-buffer " *buck-query-targets*")))
+        (unwind-protect
+            (let ((status
+                   (let ((coding-system-for-read 'utf-8-unix))
+                     (apply #'call-process executable nil buffer nil
+                            "query" "--json"
+                            "--output-attribute" "^buck.type$"
+                            (append buck-extra-args (list scope))))))
+              (when (and (integerp status) (zerop status)
+                         (buffer-live-p buffer))
+                (buck--parse-query-target-output
+                 (with-current-buffer buffer (buffer-string)))))
+          (when (buffer-live-p buffer)
+            (kill-buffer buffer))))
+    (error nil)))
+
+(defun buck--fetch-target-data-sync (scope &optional timeout)
+  "Return (TARGETS . KINDS) for SCOPE, waiting at most TIMEOUT seconds.
+Start or join an asynchronous fetch and wait for its result.  If it yields
+no targets, fall back to a synchronous Buck2 query."
+  (let* ((deadline (+ (float-time)
+                      (or timeout buck-command-timeout)))
+         (key (buck--target-key scope))
+         (finished nil)
+         (result nil))
+    (condition-case nil
+        (progn
+          (buck--fetch-targets
+           scope
+           (lambda (targets kinds error)
+             (setq finished t)
+             (unless error
+               (setq result (cons targets kinds)))))
+          (while (and (not finished)
+                      (gethash key buck--target-fetches)
+                      (< (float-time) deadline))
+            (accept-process-output nil 0.05)))
+      (error (setq finished t)))
+    (unless (and result (car result))
+      (when-let* ((fallback (buck--query-targets-sync scope)))
+        (setq result fallback)))
+    result))
 
 (defun buck--fetch-targets-sync (scope &optional timeout)
-  "Return targets for SCOPE, waiting at most TIMEOUT seconds.
-When no fresh cache is available, start an asynchronous fetch and wait for
-it.  Fall back to stale cached data, if any, when the timeout expires."
-  (unless (buck--targets-fresh-p scope)
-    (condition-case nil
-        (buck--fetch-targets scope)
-      (error nil)))
-  (let ((deadline (+ (float-time)
-                     (or timeout buck-command-timeout)))
-        (key (buck--target-key scope)))
-    (while (and (gethash key buck--target-fetches)
-                (< (float-time) deadline))
-      (accept-process-output nil 0.05)))
-  (buck--targets-cached scope))
+  "Return target labels for SCOPE, waiting at most TIMEOUT seconds.
+Target data is always fetched or joined afresh; no result cache is kept.
+When target discovery yields no targets, fall back to a synchronous Buck2
+query."
+  (car (buck--fetch-target-data-sync scope timeout)))
 
 (defun buck--target-rule-name (rule-type)
   "Return the rule name portion of RULE-TYPE."
@@ -560,20 +593,34 @@ the same package."
                        targets))))
     (append targets shorthands)))
 
+(defun buck--package-recursive-pattern (package-prefix)
+  "Return the recursive target pattern for PACKAGE-PREFIX.
+PACKAGE-PREFIX is a cell-qualified package target prefix ending in a colon.
+For example, `src//pkg:' becomes `src//pkg/...', and the cell root `//:'
+becomes `//...'."
+  (let ((base (string-remove-suffix ":" package-prefix)))
+    (if (string-suffix-p "//" base)
+        (concat base "...")
+      (concat base "/..."))))
+
 (defun buck--target-prompt-targets (package-prefix &optional kind)
   "Return package targets for PACKAGE-PREFIX relevant to command KIND."
-  (let ((targets (buck--fetch-targets-sync package-prefix))
-        (kinds (buck--targets-kinds-cached package-prefix)))
+  (let* ((result (buck--fetch-target-data-sync package-prefix))
+         (targets (car result))
+         (kinds (cdr result)))
     (buck--filter-targets-for-kind targets kinds kind)))
 
 (defun buck--target-prompt-candidates (package-prefix &optional kind)
   "Return completion candidates for PACKAGE-PREFIX and command KIND.
 Fetch targets if needed.  Build and test prompts include PACKAGE-PREFIX
-itself as the target that selects every target in the package."
+itself as the target that selects every target in the package, the recursive
+package pattern, and the package's targets."
   (let* ((targets (buck--target-prompt-targets package-prefix kind))
          (candidates (buck--target-candidate-list package-prefix targets)))
     (if (memq kind '(build test))
-        (cons package-prefix candidates)
+        (append (list package-prefix
+                      (buck--package-recursive-pattern package-prefix))
+                candidates)
       candidates)))
 
 (defun buck--target-list-open-p ()
@@ -609,17 +656,22 @@ itself as the target that selects every target in the package."
         (when (<= content-start (point))
           (cons content-start (point)))))))
 
-(defun buck--refresh-completion (buffer point)
+(defun buck--completion-result (bounds package-target targets)
+  "Return completion data for BOUNDS and PACKAGE-TARGET using TARGETS."
+  (let ((candidates (buck--target-candidate-list package-target targets)))
+    (when candidates
+      (list (car bounds) (cdr bounds) candidates))))
+
+(defun buck--refresh-completion (buffer point targets)
   "Refresh completion in BUFFER at POINT after targets arrive.
 Do nothing if the buffer is no longer selected, point moved, or the target
 context changed."
-  (when (and (not buck--refreshing-completion)
-             (buffer-live-p buffer)
+  (when (and (buffer-live-p buffer)
              (eq (window-buffer (selected-window)) buffer))
     (with-current-buffer buffer
       (when (and (= (point) point)
                  (buck--target-string-bounds))
-        (let ((buck--refreshing-completion t))
+        (let ((buck--completion-targets (list targets)))
           (save-excursion
             (goto-char point)
             (condition-case nil
@@ -628,26 +680,23 @@ context changed."
 
 (defun buck-completion-at-point ()
   "Completion-at-point function for Buck2 target labels.
-Inside target-label lists in a BUCK file, return cached targets and start an
-asynchronous fetch when the cache is stale or missing."
+Inside target-label lists in a BUCK file, start an asynchronous fetch and
+return the fetched candidates when completion is refreshed."
   (when-let* ((bounds (buck--target-string-bounds))
               (package-target (buck--buffer-package-target)))
-    (let* ((scope package-target)
-           (fresh (buck--targets-fresh-p scope))
-           (targets (buck--targets-cached scope))
-           (buffer (current-buffer))
-           (point (point)))
-      (unless fresh
+    (if buck--completion-targets
+        (buck--completion-result
+         bounds package-target (car buck--completion-targets))
+      (let ((buffer (current-buffer))
+            (point (point)))
         (condition-case nil
             (buck--fetch-targets
-             scope
-             (lambda (_targets error)
+             package-target
+             (lambda (targets _kinds error)
                (unless error
-                 (buck--refresh-completion buffer point))))
-          (error nil)))
-      (let ((candidates (buck--target-candidate-list package-target targets)))
-        (when candidates
-          (list (car bounds) (cdr bounds) candidates))))))
+                 (buck--refresh-completion buffer point targets))))
+          (error nil))
+        nil))))
 
 (provide 'buck-targets)
 

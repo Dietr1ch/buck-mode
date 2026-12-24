@@ -70,8 +70,9 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   at point: build prompts list all package targets, test prompts list test
   targets, and run prompts list binary targets and default to the sole binary
   target when there is one. Build and test prompts include the package target
-  itself, which selects all targets in the package, and default to it even if
-  target discovery fails; run prompts omit it.
+  itself, which selects all targets in the package, and the recursive package
+  pattern (~cell//path/to/package/...~) for subpackages. They default to the
+  package target even if target discovery fails; run prompts omit both.
 - Off-target build/test DWIM uses the package target directly (R5). Other
   target prompts do not ask for extra flags; extra flags are requested only
   with a prefix argument.
@@ -111,14 +112,18 @@ Provide interactive commands, each bound in ~buck-mode-map~:
   etc. — but also for ~deps = [ ... ]~ inside BUCK files).
 - A private helper (e.g. ~buck--fetch-targets~) owns target discovery: it
   invokes ~buck2 targets~ (or ~buck2 uquery~ for cell-wide), parses the result,
-  and caches candidates per package with a TTL (~buck-target-cache-ttl~,
-  default 60s). ~completion-at-point~ and the public ~buck-targets~ listing
-  command reuse this helper; the helper does the bulk of the work.
+  and returns candidates for the requested package.  buck-mode keeps no
+  target-list cache; every request fetches target data again.
+  ~completion-at-point~ and the public ~buck-targets~ listing command reuse
+  this helper; the helper does the bulk of the work.  The synchronous
+  target-prompt path falls back to ~buck2 query~ when target discovery yields
+  no targets.
 - Candidate format: cell-qualified labels such as ~src//path/to/pkg:target~ for
   non-root cells, ~//path/to/pkg:target~ for the root cell, and ~:target~
   shorthand when in the same package.
-- Target discovery retains each target's ~buck.type~ rule kind from the
-  ~--json-lines~ output so test prompts can filter to test targets.
+- Target discovery retains each target's ~buck.type~ rule kind (from
+  ~--json-lines~ or the query fallback) so test prompts can filter to test
+  targets.
 - Completion must be async-safe: never block the UI on a slow ~buck2~ call; use
   ~make-process~ with a sentinel and refresh ~completion-at-point~ when results
   arrive, or fall back to a synchronous call with a short timeout
@@ -150,8 +155,9 @@ Provide interactive commands, each bound in ~buck-mode-map~:
 - With prefix arg on ~buck-build~, ~buck-test~, or ~buck-run~: prompt for
   targets using R4 completion (test targets for ~buck-test~, binary targets for
   ~buck-run~), then for extra buck2 flags (per R2). Build and test prompt
-  candidates also include the package target, which they use as the default;
-  run prompts omit it. Prompts do not default to the rule at point.
+  candidates also include the package target, which they use as the default,
+  and the recursive package pattern; run prompts omit both. Prompts do not
+  default to the rule at point.
 
 ** R6. Customization
 Group ~buck~:
@@ -159,7 +165,6 @@ Group ~buck~:
 - ~buck-executable~ (string, default ~"buck2"~)
 - ~buck-extra-args~ (list of strings, default ~nil~)
 - ~buck-dwim-enabled~ (bool, default ~t~)
-- ~buck-target-cache-ttl~ (integer seconds, default 60)
 - ~buck-command-timeout~ (integer seconds, default 5)
 - ~buck-keymap-prefix~ (string, default ~"C-c b"~)
 - ~buck-mode-version~ (command) reports the source ~Version~ header, the
@@ -214,9 +219,9 @@ installs keys and labels.
 | Key   | Command               | Behavior                                                                                                                        |
 |-------+-----------------------+---------------------------------------------------------------------------------------------------------------------------------|
 | ~, b~ | ~buck-build~          | Build DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                     |
-| ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s), including the package target, with R4 completion; extra flags only with a prefix argument. |
+| ~, B~ | ~buck-build~ (prompt) | Always prompt for package target(s), including the package target and recursive package pattern, with R4 completion; extra flags only with a prefix argument. |
 | ~, t~ | ~buck-test~           | Test DWIM target; active region supplies targets; ~C-u~ prompts for targets + extra flags.                                      |
-| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s) and the package target with R4 completion; extra flags only with a prefix argument.            |
+| ~, T~ | ~buck-test~ (prompt)  | Always prompt for test target(s), the package target, and the recursive package pattern with R4 completion; extra flags only with a prefix argument. |
 | ~, r~ | ~buck-run~            | Run DWIM target; ~C-u~ prompts for targets, flags, and program args after =--=; region as above.                                |
 | ~, R~ | ~buck-run~ (prompt)   | Always prompt for a binary target and program args; extra flags only with a prefix argument.                                    |
 | ~, q~ | ~buck-query~          | Prompt for query expression; ~C-u~ prompts for extra flags.                                                                     |
@@ -231,9 +236,10 @@ target or query prompt, but ask for extra Buck2 flags only when the user
 supplies a prefix argument. Target prompt variants list package targets rather
 than the rule at point: build prompts list all package targets, test prompts
 list test targets, and run prompts list binary targets. Build and test prompt
-variants include and default to the package target. Run prompt variants always
-prompt for program arguments; lowercase ~buck-run~ prompts for program
-arguments only with a prefix argument.
+variants include and default to the package target and also offer the
+recursive package pattern; run prompt variants omit both and always prompt for
+program arguments. Lowercase ~buck-run~ prompts for program arguments only with
+a prefix argument.
 
 - Global leader: the ~SPC B~ prefix mirrors the same command keys from any
   buffer (for example ~SPC B b~ build, ~SPC B t~ test, ~SPC B r~ run,

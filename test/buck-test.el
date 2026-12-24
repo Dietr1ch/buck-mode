@@ -135,6 +135,31 @@ If EXIT-CODE is non-nil, exit with that status."
     (set-file-modes script #o755)
     script))
 
+(defun buck-test--fake-query-targets-executable (root)
+  "Create a fake Buck2 executable that fails targets and serves query."
+  (let ((script (expand-file-name "fake-buck-query-targets" root)))
+    (buck-test--write
+     script
+     (concat
+      "#!/usr/bin/env bash\n"
+      "if [ \"$1\" = targets ]; then\n"
+      "  printf '[fake] targets failed\\n' >&2\n"
+      "  exit 1\n"
+      "fi\n"
+      "if [ \"$1\" = query ]; then\n"
+      "  printf '[fake] query warning\\n' >&2\n"
+      "  cat <<'BUCK_TEST_QUERY'\n"
+      "{\n"
+      "  \"//foo:bar\": {\"buck.type\": \"rust_test\"},\n"
+      "  \"//foo:baz\": {\"buck.type\": \"rust_binary\"}\n"
+      "}\n"
+      "BUCK_TEST_QUERY\n"
+      "  exit 0\n"
+      "fi\n"
+      "exit 1\n"))
+    (set-file-modes script #o755)
+    script))
+
 (defun buck-test--fake-file-targets-executable (root)
   "Create a fake Buck2 executable that prints `BUCK_TEST_TARGET_FILE'."
   (let ((script (expand-file-name "fake-buck-file-targets" root)))
@@ -161,9 +186,8 @@ PACKAGE defaults to `root//foo'."
        names "\n")
       "\n"))))
 
-(defun buck-test--reset-target-cache ()
-  "Clear cached and in-flight Buck2 target data."
-  (clrhash buck--target-cache)
+(defun buck-test--reset-target-fetches ()
+  "Clear in-flight Buck2 target fetch state."
   (clrhash buck--target-fetches))
 
 (defun buck-test--wait-for-targets (scope)
@@ -394,7 +418,7 @@ PACKAGE defaults to `root//foo'."
       (let ((buck-dwim-enabled t))
         (goto-char (point-min))
         ;; Build and test off-target use the package target directly.
-        (cl-letf (((symbol-function 'buck--fetch-targets-sync)
+        (cl-letf (((symbol-function 'buck--fetch-target-data-sync)
                    (lambda (&rest _)
                      (error "Target discovery should be skipped")))
                  ((symbol-function 'buck--read-targets)
@@ -408,7 +432,7 @@ PACKAGE defaults to `root//foo'."
         ;; At-point targets win and skip target discovery.
         (goto-char (point-min))
         (search-forward "hello")
-        (cl-letf (((symbol-function 'buck--fetch-targets-sync)
+        (cl-letf (((symbol-function 'buck--fetch-target-data-sync)
                    (lambda (&rest _) (error "Target discovery should be skipped")))
                   ((symbol-function 'buck--read-extra-args)
                    (lambda () (error "Extra flags must not be prompted")))
@@ -471,7 +495,7 @@ PACKAGE defaults to `root//foo'."
 (ert-deftest buck-test-targets-command ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck-executable fake)
@@ -513,10 +537,10 @@ PACKAGE defaults to `root//foo'."
     (should (equal (buck--parse-target-output text "root")
                    '("//:hello" "//foo:bar" "//foo:baz" "other//pkg:qux")))))
 
-(ert-deftest buck-test-target-fetch-cache ()
+(ert-deftest buck-test-target-fetch ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck-executable fake)
@@ -527,19 +551,13 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--fetch-targets-sync "//foo:" 5)
                            '("//foo:bar" "//foo:baz")))
             (should (equal (buck--fetch-targets-sync "//:" 5)
-                           '("//:hello")))
-            (should (buck--targets-fresh-p "//foo:"))
-            (let ((buck-executable "no-such-buck"))
-              (should (equal (buck--fetch-targets-sync "//foo:" 5)
-                             '("//foo:bar" "//foo:baz"))))
-            (let ((buck-target-cache-ttl -1))
-              (should-not (buck--targets-fresh-p "//foo:"))))
+                           '("//:hello"))))
         (buck-test--kill-buck-buffers)))))
 
 (ert-deftest buck-test-cell-targets ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "src/package/BUCK" root))
            (buck-executable fake)
@@ -552,18 +570,49 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--target-candidate-list
                             "src//package:" '("src//package:hello"))
                            '("src//package:hello" ":hello")))
-            (goto-char (point-min))
-            (search-forward "deps = [\"//")
-            (let ((result (buck-completion-at-point)))
-              (should result)
-              (should (member "src//package:hello" (nth 2 result)))
-              (should (member ":hello" (nth 2 result)))))
+            (should (equal (buck--target-prompt-candidates
+                            "src//package:" 'build)
+                           '("src//package:" "src//package/..."
+                             "src//package:hello" ":hello")))
+            (let ((buck--completion-targets
+                   (list '("src//package:hello"))))
+              (goto-char (point-min))
+              (search-forward "deps = [\"//")
+              (let ((result (buck-completion-at-point)))
+                (should result)
+                (should (member "src//package:hello" (nth 2 result)))
+                (should (member ":hello" (nth 2 result))))))
         (buck-test--kill-buck-buffers)))))
 
-(ert-deftest buck-test-target-cache-expiry ()
+(ert-deftest buck-test-target-query-fallback ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
+    (let* ((fake (buck-test--fake-query-targets-executable root))
+           (file (expand-file-name "foo/BUCK" root))
+           (buck-executable fake)
+           (buck-extra-args nil))
+      (unwind-protect
+          (buck-test--with-file-buffer file
+            (let ((result (buck--fetch-target-data-sync "//foo:" 5))
+                  (kinds nil))
+              (should (equal (car result) '("//foo:bar" "//foo:baz")))
+              (setq kinds (cdr result))
+              (should (equal (gethash "//foo:bar" kinds) "rust_test"))
+            (should (equal (gethash "//foo:baz" kinds) "rust_binary")))
+            (should (equal (buck--target-prompt-candidates "//foo:" 'build)
+                           '("//foo:" "//foo/..." "//foo:bar" "//foo:baz"
+                             ":bar" ":baz")))
+            (should (equal (buck--target-prompt-targets "//foo:" 'test)
+                           '("//foo:bar")))
+            (should (equal (buck--target-prompt-targets "//foo:" 'run)
+                           '("//foo:baz"))))
+        (buck-test--kill-buck-buffers)))))
+
+(ert-deftest buck-test-target-fetch-fresh ()
+  (buck-test--with-project
+    (buck-test--kill-buck-buffers)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-file-targets-executable root))
            (targets-file (expand-file-name "targets.json" root))
            (file (expand-file-name "foo/BUCK" root))
@@ -578,17 +627,14 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--fetch-targets-sync "//foo:" 5)
                            '("//foo:one")))
             (buck-test--write-targets-file targets-file '("two"))
-            (let ((buck-target-cache-ttl -1))
-              (should (equal (buck--fetch-targets-sync "//foo:" 5)
-                             '("//foo:two")))
-              (should (equal (buck--targets-cached "//foo:")
-                             '("//foo:two")))))
+            (should (equal (buck--fetch-targets-sync "//foo:" 5)
+                           '("//foo:two"))))
         (buck-test--kill-buck-buffers)))))
 
-(ert-deftest buck-test-target-cache-force ()
+(ert-deftest buck-test-target-fetch-callback ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-file-targets-executable root))
            (targets-file (expand-file-name "targets.json" root))
            (file (expand-file-name "foo/BUCK" root))
@@ -606,20 +652,19 @@ PACKAGE defaults to `root//foo'."
             (buck-test--write-targets-file targets-file '("two"))
             (buck--fetch-targets
              "//foo:"
-             (lambda (targets error)
+             (lambda (targets _kinds error)
                (should-not error)
-               (setq refreshed targets))
-             t)
+               (setq refreshed targets)))
             (buck-test--wait-for-targets "//foo:")
             (should (equal refreshed '("//foo:two")))
-            (should (equal (buck--targets-cached "//foo:")
-                           '("//foo:two"))))
+            (should-not (gethash (buck--target-key "//foo:")
+                                 buck--target-fetches)))
         (buck-test--kill-buck-buffers)))))
 
-(ert-deftest buck-test-target-cache-project-scope ()
+(ert-deftest buck-test-target-fetch-project-scope ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-file-targets-executable root))
            (targets-a (expand-file-name "targets-a.json" root))
            (targets-b (expand-file-name "targets-b.json" root))
@@ -650,7 +695,7 @@ PACKAGE defaults to `root//foo'."
 (ert-deftest buck-test-target-completion ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck-executable fake)
@@ -661,19 +706,25 @@ PACKAGE defaults to `root//foo'."
           (buck-test--with-file-buffer file
             (goto-char (point-min))
             (search-forward "deps = [\"//")
-            (should-not (buck--targets-fresh-p "//foo:"))
-            (should-not (buck-completion-at-point))
-            (should (gethash (buck--target-key "//foo:")
-                             buck--target-fetches))
-            (buck-test--wait-for-targets "//foo:")
-            (let ((result (buck-completion-at-point)))
-              (should result)
-              (should (>= (nth 1 result) (nth 0 result)))
-              (let ((candidates (nth 2 result)))
-                (should (member "//foo:bar" candidates))
-                (should (member "//foo:baz" candidates))
-                (should (member ":bar" candidates))
-                (should (member ":baz" candidates))))
+            (let ((refreshed nil))
+              (cl-letf (((symbol-function 'buck--refresh-completion)
+                         (lambda (_buffer _point targets)
+                           (setq refreshed targets))))
+                (should-not (buck-completion-at-point))
+                (should (gethash (buck--target-key "//foo:")
+                                 buck--target-fetches))
+                (buck-test--wait-for-targets "//foo:")
+                (should (equal refreshed '("//foo:bar" "//foo:baz")))))
+            (let ((buck--completion-targets
+                   (list '("//foo:bar" "//foo:baz"))))
+              (let ((result (buck-completion-at-point)))
+                (should result)
+                (should (>= (nth 1 result) (nth 0 result)))
+                (let ((candidates (nth 2 result)))
+                  (should (member "//foo:bar" candidates))
+                  (should (member "//foo:baz" candidates))
+                  (should (member ":bar" candidates))
+                  (should (member ":baz" candidates)))))
             (goto-char (point-min))
             (search-forward "srcs = [\"")
             (should-not (buck-completion-at-point))
@@ -685,7 +736,7 @@ PACKAGE defaults to `root//foo'."
 (ert-deftest buck-test-target-prompt ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck-executable fake)
@@ -708,7 +759,7 @@ PACKAGE defaults to `root//foo'."
 (ert-deftest buck-test-target-kind-filter ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck-executable fake)
@@ -734,17 +785,19 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--target-prompt-targets "//foo:" 'run)
                            '("//foo:baz")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'build)
-                           '("//foo:" "//foo:bar" "//foo:baz"
+                           '("//foo:" "//foo/..." "//foo:bar" "//foo:baz"
                              ":bar" ":baz")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'test)
-                           '("//foo:" "//foo:bar" ":bar")))
+                           '("//foo:" "//foo/..." "//foo:bar" ":bar")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'run)
                            '("//foo:baz" ":baz")))
-            (let ((kinds (buck--targets-kinds-cached "//foo:")))
-              (should (equal (gethash "//foo:bar" kinds)
-                             "prelude//rust/rules.bzl:rust_test"))
-              (should (equal (gethash "//foo:baz" kinds)
-                             "prelude//rust/rules.bzl:rust_binary")))
+            (should (equal (buck--package-recursive-pattern "//foo:")
+                           "//foo/..."))
+            (should (equal (buck--package-recursive-pattern "src//pkg:")
+                           "src//pkg/..."))
+            (should (equal (buck--package-recursive-pattern "//:") "//..."))
+            (should (equal (buck--package-recursive-pattern "src//:")
+                           "src//..."))
             (should (equal (buck--dwim-targets 'run) '("//foo:baz")))
             (let ((prompt nil)
                   (table nil))
@@ -789,7 +842,8 @@ PACKAGE defaults to `root//foo'."
                          (should (equal prompt
                                         "Target(s) (default //foo:): "))
                          (should (equal table
-                                        '("//foo:" "//foo:bar" ":bar")))
+                                        '("//foo:" "//foo/..."
+                                          "//foo:bar" ":bar")))
                          (list "//foo:bar")))
                       ((symbol-function 'buck--run)
                        (lambda (kind args) (list kind args)))
@@ -804,7 +858,7 @@ PACKAGE defaults to `root//foo'."
 (ert-deftest buck-test-target-prompt-package-wide ()
   (buck-test--with-project
     (buck-test--kill-buck-buffers)
-    (buck-test--reset-target-cache)
+    (buck-test--reset-target-fetches)
     (let* ((fake (buck-test--fake-targets-executable root))
            (file (expand-file-name "foo/BUCK" root))
            (buck-executable fake)
@@ -818,7 +872,7 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--rule-target-at-point) "//foo:hello"))
             (let ((fallback-prompt nil)
                   (fallback-table nil))
-              (cl-letf (((symbol-function 'buck--fetch-targets-sync)
+              (cl-letf (((symbol-function 'buck--fetch-target-data-sync)
                          (lambda (&rest _)
                            (error "Target discovery failed")))
                         ((symbol-function 'completing-read-multiple)
@@ -830,7 +884,8 @@ PACKAGE defaults to `root//foo'."
                                '("//foo:"))))
               (should (equal fallback-prompt
                              "Target(s) (default //foo:): "))
-              (should (equal fallback-table '("//foo:"))))
+              (should (equal fallback-table
+                             '("//foo:" "//foo/..."))))
             (cl-letf (((symbol-function 'completing-read-multiple)
                        (lambda (prompt-arg table-arg &rest _)
                          (setq prompt prompt-arg
@@ -847,6 +902,7 @@ PACKAGE defaults to `root//foo'."
         (buck-test--kill-buck-buffers))
       (should (equal prompt "Target(s) (default //foo:): "))
       (should (member "//foo:" table))
+      (should (member "//foo/..." table))
       (should (member "//foo:bar" table))
       (should (member "//foo:baz" table))
       (should (member ":bar" table))

@@ -57,9 +57,9 @@ implemented and [[file:roadmap.org][roadmap.org]] for the planned order.
   default targets.
 
 ** =buck-targets.el=
-- Owns target discovery, the project/package cache, the private async fetch
-  helper, completion-at-point candidates, and DWIM target resolution.
-- The private helper performs the ~buck2~ invocation, parsing, caching, and
+- Owns target discovery, the private async fetch helper, completion-at-point
+  candidates, and DWIM target resolution.
+- The private helper performs the ~buck2~ invocation, parsing, and
   async process handling for completion and target prompts.  The public
   ~buck-targets~ command lives in =buck-commands.el=, uses the helper, and
   displays target labels in a =*buck-targets*= buffer.
@@ -138,6 +138,10 @@ from the invoking buffer too.
   a fallback. Labels in the current root cell are normalized to
   ~//pkg:target~; labels from other cells retain their ~cell//pkg:target~
   spelling.
+- When the synchronous target-prompt fetch yields no targets, the helper runs
+  ~buck2 query --json --output-attribute '^buck.type$'~ for the package and
+  returns the labels and rule kinds.  This is a compatibility fallback
+  for environments where ~buck2 targets~ does not return usable data.
 - Project-root discovery follows Buck2: use the outermost `.buckconfig' at or
   above the file, stopping at the nearest `.buckroot' boundary.
 - Cell definitions are read from the project `.buckconfig`, `.buckconfig.local`,
@@ -145,32 +149,31 @@ from the invoking buffer too.
   followed for cells, matching Buck2.
   The deepest configured cell root containing the file supplies the cell name,
   and the package path is relative to that cell root.
-- Cache entries are keyed by project root and package/pattern scope and carry a
-  timestamp; entries older than ~buck-target-cache-ttl~ seconds are stale.
-  Target caches also retain each target's ~buck.type~ rule kind from Buck2's
-  JSON-lines output. Including the project root prevents candidates from
-  another Buck2 project being reused.
+- Target data is not cached in buck-mode.  Each request starts a new fetch, or
+  joins a fetch that is currently in flight for the same project and scope.
+  Buck2's daemon is responsible for caching target graph work.
+- The fetch result also carries each target's ~buck.type~ rule kind from
+  Buck2's output so test and run prompts can filter candidates.
 - Completion-at-point is registered in ~buck-mode~ and offered inside list
   attributes for target labels (=deps=, =exported_deps=, =data=, =resources=,
   =visibility=, =target_compatible_with=, and =exec_compatible_with=) in
   =BUCK=, =TARGETS=, and =*.buck= files.
-- Completion is async-safe: stale or missing data starts a process and returns
-  whatever is already cached (or nil) rather than blocking. When results
-  arrive, the cache is updated and completion is refreshed if the buffer,
-  point, and target context are still active.
+- Completion is async-safe: it starts a process and returns nil rather than
+  blocking.  When results arrive, completion is refreshed with those results
+  if the buffer, point, and target context are still active.
 - Candidates are cell-qualified labels: ~//path/to/pkg:target~ for the root
   cell and ~cell//path/to/pkg:target~ for other cells. ~:target~ shorthand is
   offered for targets in the same package.
 - Target prompts use ~completing-read-multiple~ with package-wide candidates.
-  They start a fetch if needed and wait up to ~buck-command-timeout~ seconds,
-  falling back to stale cached data. Build prompts offer every target in the
-  package; test prompts filter to targets whose rule kind names a test rule,
-  and run prompts filter to binary rule kinds and default to the sole binary
-  target when there is one. Build and test prompts also offer the package
-  target itself, which selects all targets in the package, and default to it
-  even when target discovery fails. Explicit prompt variants and prefix prompts
-  do not default to the rule at point. Commas and whitespace separate multiple
-  targets.
+  They start a fresh fetch and wait up to ~buck-command-timeout~ seconds.
+  Build prompts offer every target in the package; test prompts filter to
+  targets whose rule kind names a test rule, and run prompts filter to binary
+  rule kinds and default to the sole binary target when there is one. Build
+  and test prompts also offer the package target itself, which selects all
+  targets in the package, and the recursive package pattern (~cell//pkg/...~)
+  for subpackages. They default to the package target even when target
+  discovery fails. Explicit prompt variants and prefix prompts do not default
+  to the rule at point. Commas and whitespace separate multiple targets.
 - Interactive ~buck-targets~ lists targets for the current package by default;
   prefix/region selects another package or pattern. It reuses the private
   helper, requests a fresh fetch, and stores enough state for
@@ -224,9 +227,9 @@ package-wide completion from =buck-targets.el=.
 * Settled decisions
 1. **Mode composition**: ~buck-mode~ is a minor mode layered on
    ~buck-starlark-mode~; this composes with Starlark or Python major modes.
-2. **Completion backend**: project/package-scoped ~buck2 targets~ with a TTL
-   cache; cell-wide listing uses ~buck2 targets~ patterns rather than
-   ~buck2 uquery~.
+2. **Completion backend**: project/package-scoped ~buck2 targets~ fetched on
+   demand, with no in-memory target-list cache; cell-wide listing uses
+   ~buck2 targets~ patterns rather than ~buck2 uquery~.
 3. **Target syntax**: ~//pkg:target~ for root-cell packages,
    ~cell//pkg:target~ for other cells, and ~:target~ shorthand for the current
    package. The current cell comes from the project cell configuration;
@@ -243,9 +246,10 @@ package-wide completion from =buck-targets.el=.
    prompts. Other target selection prompts without extra flags. The layer's
    explicit prompt variants force target/expression prompts over the package's
    relevant targets (not the rule at point), including the package target for
-   build and test, but bind ~buck--prompt-extra-flags~ to the user's actual
-   prefix, so extra flags are prompted only with ~C-u~.
-8. **Target command split**: a private helper owns discovery/caching; the
+   build and test plus the recursive package pattern for subpackages, but bind
+   ~buck--prompt-extra-flags~ to the user's actual prefix, so extra flags are
+   prompted only with ~C-u~.
+8. **Target command split**: a private helper owns discovery; the
    public ~buck-targets~ command lists targets and completion reuses the helper.
 
 * Diagnostics

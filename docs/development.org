@@ -64,10 +64,10 @@ Emacs, but ~just lint~ needs ~package-lint~ and ~just reuse~ needs ~reuse~.
     detection, multi-cell DWIM/build targets, off-target target selection
     (the package target for build/test; sole-binary auto-selection and
     prompting for run; program-argument prompting only with a prefix
-    argument), project-scoped caching (including TTL expiry and forced
-    refresh), async completion-at-point, package-wide target prompt candidates
-    (including the package target, its build/test default and
-    discovery-failure fallback, the sole-binary run default, and
+    argument), fresh target fetches, in-flight request de-duplication, query
+    fallback, async completion-at-point, package-wide target prompt candidates
+    (including the package and recursive package patterns, the build/test
+    default and discovery-failure fallback, the sole-binary run default, and
     test/binary-kind filtering from Buck2 rule types), and the ~buck-targets~
     listing command.
   - The ~buck-mode-version~ command (source header, installed package metadata,

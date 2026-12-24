@@ -76,8 +76,10 @@ package targets, test prompts list test targets, and run prompts list binary
 targets and default to the sole binary target when there is one. The package
 target itself (for example
 ~src//demos/greeter:~) is offered and selects all targets in the package;
-build and test prompts use it as the default, even when target discovery
-fails; run prompts omit it. Prompts do not default to the rule at point.
+build and test prompts also offer the recursive package pattern
+(~src//demos/greeter/...~) for subpackages and use the package target as the
+default, even when target discovery fails; run prompts omit both. Prompts do
+not default to the rule at point.
 Build/test prompts accept multiple targets separated by commas or whitespace;
 run expects one. Without ~C-u~, build, test, and run use the active region or
 DWIM. In a BUCK file with no rule at point, build and test use the package
@@ -93,6 +95,9 @@ the shorter ~//package:target~ form. DWIM targets, prompt candidates, and
 [[file:docs/requirements.org][requirements]] for the full command and DWIM
 semantics.
 
+Target lists are fetched afresh for each request. buck-mode keeps no target
+list cache; Buck2's daemon handles reuse.
+
 * Customization
 
 All variables belong to the ~buck~ customization group.
@@ -103,7 +108,6 @@ All variables belong to the ~buck~ customization group.
 | ~buck-extra-args~       | ~nil~     | Arguments passed to every Buck2 invocation                |
 | ~buck-dwim-enabled~     | ~t~       | Use DWIM targets when no prefix arg or region is supplied |
 | ~buck-keymap-prefix~    | ~"C-c b"~ | Prefix for ~buck-mode~ commands                           |
-| ~buck-target-cache-ttl~ | ~60~      | Target completion cache lifetime                          |
 | ~buck-command-timeout~  | ~5~       | Synchronous target-prompt timeout                         |
 
 * Documentation
