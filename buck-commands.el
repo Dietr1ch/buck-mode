@@ -150,16 +150,17 @@ list after the executable.  Return the output buffer."
   "Prompt for one or more Buck2 targets with package completion.
 KIND is `build', `test', or `run'; test prompts offer test targets.  The
 candidate list is package-wide rather than focused on the rule at point.
-Build and test prompts include and default to the package target and also
-offer the recursive package pattern; run prompts default to the sole binary
-target when there is one.  Separate multiple targets with commas or
-whitespace."
+Build and test prompts include and default to `:' for the package target and
+also offer `...' for the recursive package pattern; run prompts default to
+the sole binary target when there is one.  Target candidates use
+package-relative shorthands for fuzzy matching and are expanded to
+cell-qualified labels before returning.  Separate multiple targets with
+commas or whitespace."
   (let* ((crm-separator buck--target-separator)
          (package-prefix (buck--buffer-package-target))
          (package-candidates
           (when (and package-prefix (memq kind '(build test)))
-            (list package-prefix
-                  (buck--package-recursive-pattern package-prefix))))
+            (list ":" "...")))
          (candidates
           (let ((candidates (when package-prefix
                               (condition-case nil
@@ -174,13 +175,13 @@ whitespace."
               candidates)))
          (default
           (cond
-           ((memq kind '(build test)) package-prefix)
+           ((memq kind '(build test)) (and package-prefix ":"))
            ((eq kind 'run)
             (let ((targets
                    (and package-prefix
                         (seq-filter
                          (lambda (candidate)
-                           (string-prefix-p package-prefix candidate))
+                           (string-prefix-p ":" candidate))
                          candidates))))
               (when (= (length targets) 1)
                 (car targets))))))
@@ -194,7 +195,11 @@ whitespace."
                    "Target(s): "))
          (input (completing-read-multiple
                  prompt candidates nil nil nil nil default)))
-    (or (seq-remove #'string-empty-p input)
+    (or (seq-remove #'string-empty-p
+                    (mapcar (lambda (target)
+                              (buck--expand-target-shorthand
+                               package-prefix target))
+                            input))
         (user-error "No targets given"))))
 
 (defun buck--dwim-targets (&optional kind)

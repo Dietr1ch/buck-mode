@@ -74,12 +74,12 @@ kill prompt for extra flags. Target prompts always
 list package targets rather than only the rule at point: build prompts list all
 package targets, test prompts list test targets, and run prompts list binary
 targets and default to the sole binary target when there is one. The package
-target itself (for example
-~src//demos/greeter:~) is offered and selects all targets in the package;
-build and test prompts also offer the recursive package pattern
-(~src//demos/greeter/...~) for subpackages and use the package target as the
-default, even when target discovery fails; run prompts omit both. Prompts do
-not default to the rule at point.
+target itself is offered as ~:~ and selects all targets in the package;
+build and test prompts also offer ~...~ for the recursive package pattern and
+default to ~:~ even when target discovery fails; run prompts omit both.
+Prompt candidates use these relative shorthands for fuzzy matching and are
+expanded to cell-qualified labels before commands run, so they remain valid
+from any directory. Prompts do not default to the rule at point.
 Build/test prompts accept multiple targets separated by commas or whitespace;
 run expects one. Without ~C-u~, build, test, and run use the active region or
 DWIM. In a BUCK file with no rule at point, build and test use the package
@@ -91,7 +91,11 @@ explicit run prompt variant always prompts for them). In BUCK files,
 ~deps = [...]~. In multi-cell Buck2 repositories, targets use the containing
 cell prefix (for example ~src//package:target~), while root-cell packages keep
 the shorter ~//package:target~ form. DWIM targets, prompt candidates, and
-~completion-at-point~ use this cell-aware spelling. See
+~completion-at-point~ use this cell-aware spelling. Target prompts offer
+~:target~ shorthands for the current package so fuzzy matching focuses on
+target names; selected shorthands are expanded to fully qualified labels
+before returning. ~completion-at-point~ offers both full labels and
+~:target~ shorthand. See
 [[file:docs/requirements.org][requirements]] for the full command and DWIM
 semantics.
 

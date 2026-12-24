@@ -576,19 +576,23 @@ types, when type metadata is available."
                 targets))
    (t targets)))
 
+(defun buck--target-shorthands (package-prefix targets)
+  "Return `:target' shorthands for PACKAGE-PREFIX from target labels TARGETS.
+PACKAGE-PREFIX is a cell-qualified package target prefix ending in a colon.
+Targets outside PACKAGE-PREFIX are omitted."
+  (delq nil
+        (mapcar (lambda (target)
+                  (when (string-prefix-p package-prefix target)
+                    (concat ":"
+                            (substring target (length package-prefix)))))
+                targets)))
+
 (defun buck--target-candidate-list (package-prefix targets)
   "Return completion candidates for PACKAGE-PREFIX from target labels TARGETS.
 PACKAGE-PREFIX is a cell-qualified package target prefix ending in a colon.
 Include both fully qualified labels and `:target' shorthand for labels in
 the same package."
-  (let ((shorthands
-         (delq nil
-               (mapcar (lambda (target)
-                         (when (string-prefix-p package-prefix target)
-                           (concat ":"
-                                   (substring target (length package-prefix)))))
-                       targets))))
-    (append targets shorthands)))
+  (append targets (buck--target-shorthands package-prefix targets)))
 
 (defun buck--package-recursive-pattern (package-prefix)
   "Return the recursive target pattern for PACKAGE-PREFIX.
@@ -600,6 +604,20 @@ becomes `//...'."
         (concat base "...")
       (concat base "/..."))))
 
+(defun buck--expand-target-shorthand (package-prefix target)
+  "Expand relative TARGET shorthand using PACKAGE-PREFIX.
+`:' expands to the package target, `...' to the recursive package pattern,
+and `:name' to the corresponding target label.  Return other input
+unchanged."
+  (if (not package-prefix)
+      target
+    (cond
+     ((equal target "...")
+      (buck--package-recursive-pattern package-prefix))
+     ((string-prefix-p ":" target)
+      (concat package-prefix (substring target 1)))
+     (t target))))
+
 (defun buck--target-prompt-targets (package-prefix &optional kind)
   "Return package targets for PACKAGE-PREFIX relevant to command KIND."
   (let* ((result (buck--fetch-target-data-sync package-prefix))
@@ -609,14 +627,15 @@ becomes `//...'."
 
 (defun buck--target-prompt-candidates (package-prefix &optional kind)
   "Return completion candidates for PACKAGE-PREFIX and command KIND.
-Fetch targets if needed.  Build and test prompts include PACKAGE-PREFIX
-itself as the target that selects every target in the package, the recursive
-package pattern, and the package's targets."
+Fetch targets if needed.  Build and test prompts include `:' for the package
+target that selects every target in the package, `...' for the recursive
+package pattern, and the package's targets as `:target' shorthands.
+Shorthands keep fuzzy matching focused on target names instead of the shared
+package path."
   (let* ((targets (buck--target-prompt-targets package-prefix kind))
-         (candidates (buck--target-candidate-list package-prefix targets)))
+         (candidates (buck--target-shorthands package-prefix targets)))
     (if (memq kind '(build test))
-        (append (list package-prefix
-                      (buck--package-recursive-pattern package-prefix))
+        (append (list ":" "...")
                 candidates)
       candidates)))
 

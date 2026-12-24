@@ -596,8 +596,7 @@ PACKAGE defaults to `root//foo'."
                            '("src//package:hello" ":hello")))
             (should (equal (buck--target-prompt-candidates
                             "src//package:" 'build)
-                           '("src//package:" "src//package/..."
-                             "src//package:hello" ":hello")))
+                           '(":" "..." ":hello")))
             (let ((buck--completion-targets
                    (list '("src//package:hello"))))
               (goto-char (point-min))
@@ -625,8 +624,7 @@ PACKAGE defaults to `root//foo'."
               (should (equal (gethash "//foo:bar" kinds) "rust_test"))
             (should (equal (gethash "//foo:baz" kinds) "rust_binary")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'build)
-                           '("//foo:" "//foo/..." "//foo:bar" "//foo:baz"
-                             ":bar" ":baz")))
+                           '(":" "..." ":bar" ":baz")))
             (should (equal (buck--target-prompt-targets "//foo:" 'test)
                            '("//foo:bar")))
             (should (equal (buck--target-prompt-targets "//foo:" 'run)
@@ -772,12 +770,14 @@ PACKAGE defaults to `root//foo'."
             (cl-letf (((symbol-function 'completing-read-multiple)
                        (lambda (prompt table &rest _)
                          (should (string-match-p "Target(s)" prompt))
-                         (should (member "//foo:bar" table))
+                         (should (member ":" table))
+                         (should (member "..." table))
                          (should (member ":bar" table))
-                         (should (member "//foo:baz" table))
                          (should (member ":baz" table))
+                         (should-not (member "//foo:bar" table))
+                         (should-not (member "//foo:baz" table))
                          (list ":bar"))))
-              (should (equal (buck--read-targets) '(":bar")))))
+              (should (equal (buck--read-targets 'build) '("//foo:bar")))))
         (buck-test--kill-buck-buffers)))))
 
 (ert-deftest buck-test-target-prompt-crm-collection ()
@@ -800,10 +800,10 @@ PACKAGE defaults to `root//foo'."
                         (window-buffer (minibuffer-window))
                       (let ((completions
                              (all-completions "" #'crm--collection-fn)))
-                        (dolist (candidate '("//foo:" "//foo/..."
-                                             "//foo:bar" "//foo:baz"
-                                             ":bar" ":baz"))
-                          (should (member candidate completions)))))
+                        (dolist (candidate '(":" "..." ":bar" ":baz"))
+                          (should (member candidate completions)))
+                        (should-not (member "//foo:bar" completions))
+                        (should-not (member "//foo:baz" completions))))
                     (list "//foo:bar"))))
               (should (equal (buck--read-targets 'build) '("//foo:bar")))))
         (buck-test--kill-buck-buffers)))))
@@ -837,12 +837,11 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--target-prompt-targets "//foo:" 'run)
                            '("//foo:baz")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'build)
-                           '("//foo:" "//foo/..." "//foo:bar" "//foo:baz"
-                             ":bar" ":baz")))
+                           '(":" "..." ":bar" ":baz")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'test)
-                           '("//foo:" "//foo/..." "//foo:bar" ":bar")))
+                           '(":" "..." ":bar")))
             (should (equal (buck--target-prompt-candidates "//foo:" 'run)
-                           '("//foo:baz" ":baz")))
+                           '(":baz")))
             (should (equal (buck--package-recursive-pattern "//foo:")
                            "//foo/..."))
             (should (equal (buck--package-recursive-pattern "src//pkg:")
@@ -850,6 +849,15 @@ PACKAGE defaults to `root//foo'."
             (should (equal (buck--package-recursive-pattern "//:") "//..."))
             (should (equal (buck--package-recursive-pattern "src//:")
                            "src//..."))
+            (should (equal (buck--expand-target-shorthand "//foo:" ":")
+                           "//foo:"))
+            (should (equal (buck--expand-target-shorthand "//foo:" "...")
+                           "//foo/..."))
+            (should (equal (buck--expand-target-shorthand "//foo:" ":bar")
+                           "//foo:bar"))
+            (should (equal (buck--expand-target-shorthand
+                            "//foo:" "//foo:bar")
+                           "//foo:bar"))
             (should (equal (buck--dwim-targets 'run) '("//foo:baz")))
             (let ((prompt nil)
                   (table nil))
@@ -871,9 +879,8 @@ PACKAGE defaults to `root//foo'."
             (cl-letf (((symbol-function 'completing-read-multiple)
                        (lambda (prompt table &rest _)
                          (should (equal prompt
-                                        "Target(s) (default //foo:baz): "))
-                         (should (equal table
-                                        '("//foo:baz" ":baz")))
+                                        "Target(s) (default :baz): "))
+                         (should (equal table '(":baz")))
                          (list "//foo:baz"))))
               (should (equal (buck--read-targets 'run) '("//foo:baz"))))
             (cl-letf (((symbol-function 'buck--read-targets)
@@ -892,11 +899,10 @@ PACKAGE defaults to `root//foo'."
             (cl-letf (((symbol-function 'completing-read-multiple)
                        (lambda (prompt table &rest _)
                          (should (equal prompt
-                                        "Target(s) (default //foo:): "))
+                                        "Target(s) (default :): "))
                          (should (equal table
-                                        '("//foo:" "//foo/..."
-                                          "//foo:bar" ":bar")))
-                         (list "//foo:bar")))
+                                        '(":" "..." ":bar")))
+                         (list ":bar")))
                       ((symbol-function 'buck--run)
                        (lambda (kind args) (list kind args)))
                       ((symbol-function 'buck--read-extra-args)
@@ -931,13 +937,13 @@ PACKAGE defaults to `root//foo'."
                          (lambda (prompt-arg table-arg &rest _)
                            (setq fallback-prompt prompt-arg
                                  fallback-table table-arg)
-                           (list "//foo:"))))
+                           (list ":"))))
                 (should (equal (buck--read-targets 'test)
                                '("//foo:"))))
               (should (equal fallback-prompt
-                             "Target(s) (default //foo:): "))
+                             "Target(s) (default :): "))
               (should (equal fallback-table
-                             '("//foo:" "//foo/..."))))
+                             '(":" "..."))))
             (cl-letf (((symbol-function 'completing-read-multiple)
                        (lambda (prompt-arg table-arg &rest _)
                          (setq prompt prompt-arg
@@ -952,13 +958,15 @@ PACKAGE defaults to `root//foo'."
                 (should (equal (buck-build '(4))
                                '("build" ("build" "//foo:bar")))))))
         (buck-test--kill-buck-buffers))
-      (should (equal prompt "Target(s) (default //foo:): "))
-      (should (member "//foo:" table))
-      (should (member "//foo/..." table))
-      (should (member "//foo:bar" table))
-      (should (member "//foo:baz" table))
+      (should (equal prompt "Target(s) (default :): "))
+      (should (member ":" table))
+      (should (member "..." table))
       (should (member ":bar" table))
-      (should (member ":baz" table)))))
+      (should (member ":baz" table))
+      (should-not (member "//foo:" table))
+      (should-not (member "//foo/..." table))
+      (should-not (member "//foo:bar" table))
+      (should-not (member "//foo:baz" table)))))
 
 (ert-deftest buck-test-run-command ()
   (buck-test--with-project

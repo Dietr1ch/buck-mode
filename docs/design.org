@@ -171,18 +171,23 @@ from the invoking buffer too.
   blocking.  When results arrive, completion is refreshed with those results
   if the buffer, point, and target context are still active.
 - Candidates are cell-qualified labels: ~//path/to/pkg:target~ for the root
-  cell and ~cell//path/to/pkg:target~ for other cells. ~:target~ shorthand is
-  offered for targets in the same package.
+  cell and ~cell//path/to/pkg:target~ for other cells.
+  ~completion-at-point~ also offers ~:target~ shorthand for targets in the same
+  package.  Target prompts offer ~:target~ shorthands only: each target appears
+  once, fuzzy matching focuses on target names rather than the shared package
+  path, and selected shorthands are expanded to fully qualified labels before
+  returning.
 - Target prompts use ~completing-read-multiple~ with package-wide candidates.
   They start a fresh fetch and wait up to ~buck-command-timeout~ seconds.
   Build prompts offer every target in the package; test prompts filter to
   targets whose rule kind names a test rule, and run prompts filter to binary
   rule kinds and default to the sole binary target when there is one. Build
-  and test prompts also offer the package target itself, which selects all
-  targets in the package, and the recursive package pattern (~cell//pkg/...~)
-  for subpackages. They default to the package target even when target
-  discovery fails. Explicit prompt variants and prefix prompts do not default
-  to the rule at point. Commas and whitespace separate multiple targets.
+  and test prompts also offer ~:~, which selects all targets in the package,
+  and ~...~ for the recursive package pattern. They default to ~:~ even when
+  target discovery fails. Prompt candidates are relative (~:target~, ~:~, and
+  ~...~) and are expanded to cell-qualified labels before commands run.
+  Explicit prompt variants and prefix prompts do not default to the rule at
+  point. Commas and whitespace separate multiple targets.
   The candidate table is also bound dynamically to
   ~crm-completion-table~ while prompting: completion frontends such as Helm
   can evaluate the CRM collection function before the minibuffer-local table
@@ -244,9 +249,11 @@ package-wide completion from =buck-targets.el=.
    demand, with no in-memory target-list cache; cell-wide listing uses
    ~buck2 targets~ patterns rather than ~buck2 uquery~.
 3. **Target syntax**: ~//pkg:target~ for root-cell packages,
-   ~cell//pkg:target~ for other cells, and ~:target~ shorthand for the current
-   package. The current cell comes from the project cell configuration;
-   cell aliases and external cell configurations are not handled.
+   ~cell//pkg:target~ for other cells, with ~:target~ shorthand in
+   ~completion-at-point~ and target prompts for the current package. Prompt
+   shorthands are expanded to fully qualified labels before returning. The
+   current cell comes from the project cell configuration; cell aliases and
+   external cell configurations are not handled.
 4. **Starlark mode provenance**: adapt ~bazel.el~ and preserve its license
    headers.
 5. **Spacemacs distribution and dispatch**: a separate
@@ -258,8 +265,8 @@ package-wide completion from =buck-targets.el=.
    use the package target; off-target run selects a sole binary target or
    prompts. Other target selection prompts without extra flags. The layer's
    explicit prompt variants force target/expression prompts over the package's
-   relevant targets (not the rule at point), including the package target for
-   build and test plus the recursive package pattern for subpackages, but bind
+   relevant targets (not the rule at point), including ~:~ for the package
+   target and ~...~ for subpackages in build and test prompts, but bind
    ~buck--prompt-extra-flags~ to the user's actual prefix, so extra flags are
    prompted only with ~C-u~.
 8. **Target command split**: a private helper owns discovery; the

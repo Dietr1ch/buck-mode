@@ -17,9 +17,10 @@ in [[file:requirements.org][requirements]], planned order is in
   parsing, completion-at-point, and target prompt completion are implemented.
 - M4 (DWIM resolution, region extraction, and prefix prompts) is complete;
   target prompts now use R4 completion over package targets (test targets for
-  test commands, binary targets for run) and include the package target for
-  build/test plus the recursive package pattern for subpackages; build/test
-  prompts default to the package target. DWIM targets are cell-aware,
+  test commands, binary targets for run) and include ~:~ for the package
+  target plus ~...~ for subpackages in build/test prompts; build/test prompts
+  default to ~:~. Prompt shorthands are expanded to fully qualified labels
+  before commands run. DWIM targets are cell-aware,
   off-target build/test use the package target directly, and off-target run
   selects a sole binary target or prompts.
 - M5 (tests and documentation) is complete: 34 ERT tests, byte-compile and
@@ -79,10 +80,14 @@ in [[file:requirements.org][requirements]], planned order is in
   definitions from ~.buckconfig.d~ and ~.buckconfig.local~, and ~.buckroot~
   project-root boundaries. A real multi-cell sample was also checked for
   ~src//package:~ resolution from ~src/package~.
+- Target-prompt tests verify that prompt candidates use package-relative
+  shorthands (~:target~, ~:~, and ~...~) without duplicate full-label entries,
+  and that selected shorthands are expanded to fully qualified labels before
+  returning.
 - Off-target target-selection tests cover direct package-target use for build
   and test, at-point precedence, and the absence of an extra-flags prompt.
-- Target-prompt tests cover package-wide candidate lists, package-target
-  and recursive-package-pattern inclusion, defaults including when discovery
+- Target-prompt tests cover package-wide candidate lists, ~:~ and ~...~
+  inclusion, defaults including when discovery
   fails, test-target filtering
   from Buck2 rule types, run binary-target filtering with single-binary
   auto-selection, prompt default, and multi-target prompting, and command
